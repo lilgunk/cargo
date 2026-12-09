@@ -1,12 +1,13 @@
 // Home page and the project list — the data (saved projects) comes from CargoApp.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronRight, FolderOpen, Package, Plus, TrendingUp, Truck } from 'lucide-react';
+import { ChevronRight, FolderOpen, Package, Plus, RotateCcw, TrendingUp, Truck } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
 import type { CargoStore } from '../../hooks/useCargoStore';
 import type { ProjectSummary } from '../../services/projectService';
 import type { VehicleId } from '../../types';
 import { ImportDrop } from '../ImportDrop/ImportDrop';
+import { NaStykKick, type NaStykKickHandle } from '../NaStykKick';
 import { NewProjectModal } from '../NewProjectModal/NewProjectModal';
 import { ProjectList } from '../ProjectList/ProjectList';
 
@@ -54,6 +55,30 @@ function ProjectsBox({ projects, currentId, onOpen, onDelete, limit, action }: {
   );
 }
 
+/** Brand banner on the home page: the NaStyk kick plays once on arrival, click to kick again. */
+function BrandHero() {
+  const { t } = useSettings();
+  const kick = useRef<NaStykKickHandle>(null);
+  const replay = () => kick.current?.play();
+  return (
+    // Always light: the logo is navy on white, also in dark mode.
+    <section className="mb-8 rounded-2xl border border-gray-100 dark:border-slate-700 bg-[#F5F6F9] dark:bg-slate-100 shadow-sm overflow-hidden flex items-center gap-8 px-8 py-6 animate-fade-in">
+      <button type="button" onClick={replay} aria-label={t.dash_replay}
+        className="flex-[3] min-w-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+        <NaStykKick ref={kick} autoPlay className="w-full h-auto max-h-64" />
+      </button>
+      <div className="flex-[2] min-w-0">
+        <h2 className="text-2xl font-bold text-[#000D38] mb-2">{t.dash_hero_title}</h2>
+        <p className="text-sm text-slate-600 mb-5">{t.dash_hero_sub}</p>
+        <button type="button" onClick={replay}
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#000D38] bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-700 px-4 py-2 rounded-xl transition-colors">
+          <RotateCcw size={14} /> {t.dash_replay}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function DashboardHome({ store, projects, currentId, onNewProject, onOpen, onShowAll, onImport }: {
   store: CargoStore;
   projects: ProjectsState;
@@ -85,6 +110,7 @@ export function DashboardHome({ store, projects, currentId, onNewProject, onOpen
         </button>
       </header>
       <main className="flex-1 overflow-y-auto p-8">
+        <BrandHero />
         <div className="grid grid-cols-4 gap-5 mb-8">
           <StatCard label={t.dash_stat_projects} value={projects.loaded ? String(projects.list.length) : '…'} sub={t.nav_projects} icon={FolderOpen} color="blue" />
           <StatCard label={t.dash_stat_transport} value={`${(store.maxVolume).toFixed(1)} ${t.unit_m3}`} sub={store.vehicle.name} icon={Truck} color="indigo" />

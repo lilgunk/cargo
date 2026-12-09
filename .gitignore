@@ -25,3 +25,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Rendered brand animation (rebuild: cd na-styk-kick && npm run render / npm run build:preview)
+na-styk-kick.mp4
+na-styk-kick-preview.html

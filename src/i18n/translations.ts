@@ -14,6 +14,8 @@ const ru = {
   dash_recent: 'Последние проекты', dash_all: 'Все проекты',
   dash_quick: 'Быстрая оптимизация',
   dash_quick_sub: 'Создайте новую оптимизацию за несколько шагов',
+  dash_hero_title: 'Всё влезет. Впритык.', dash_hero_sub: 'Спланируйте загрузку, пока не пришлось дотаптывать ботинком.',
+  dash_replay: 'Пнуть ещё раз',
   dash_drag: 'Перетащите файл проекта (.nastyk.json)', dash_or_file: 'или выберите файл',
   dash_create_opt: 'Создать оптимизацию', dash_3d: '3D превью', dash_soon: 'скоро',
 
@@ -146,6 +148,8 @@ const pl: typeof ru = {
   dash_recent: 'Ostatnie projekty', dash_all: 'Wszystkie projekty',
   dash_quick: 'Szybka optymalizacja',
   dash_quick_sub: 'Utwórz nową optymalizację załadunku w kilku krokach',
+  dash_hero_title: 'Wszystko wejdzie. Na styk.', dash_hero_sub: 'Zaplanuj załadunek, zanim trzeba będzie dopychać butem.',
+  dash_replay: 'Kopnij jeszcze raz',
   dash_drag: 'Przeciągnij plik projektu (.nastyk.json)', dash_or_file: 'lub wybierz plik',
   dash_create_opt: 'Utwórz optymalizację', dash_3d: 'Podgląd 3D', dash_soon: 'wkrótce',
 
@@ -272,6 +276,8 @@ const en: typeof ru = {
   dash_recent: 'Recent projects', dash_all: 'All projects',
   dash_quick: 'Quick optimization',
   dash_quick_sub: 'Create a new load optimization in a few steps',
+  dash_hero_title: 'It all fits. Just about.', dash_hero_sub: 'Plan the load before you need the boot.',
+  dash_replay: 'Kick it again',
   dash_drag: 'Drop a project file (.nastyk.json)', dash_or_file: 'or choose a file',
   dash_create_opt: 'Create optimization', dash_3d: '3D preview', dash_soon: 'soon',
 

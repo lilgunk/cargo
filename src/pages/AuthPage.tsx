@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { NaStykKick, type NaStykKickHandle } from '../components/NaStykKick';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthFailure, useAuth } from '../contexts/AuthContext';
@@ -16,6 +17,7 @@ export default function AuthPage() {
   const { login, register, resendConfirmation, requestPasswordReset, linkError } = useAuth();
   const { t, lang, setLang } = useSettings();
   const navigate = useNavigate();
+  const kick = useRef<NaStykKickHandle>(null);
 
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
@@ -91,8 +93,10 @@ export default function AuthPage() {
         </div>
 
         {/* Logo */}
-        <img src="/brand/nastyk-logo.webp" alt="NaStyk" width={2000} height={667}
-          className="h-20 w-auto self-start mb-8 select-none" draggable={false} />
+        <button type="button" onClick={() => kick.current?.play()} aria-label="NaStyk"
+          className="self-start mb-8 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+          <NaStykKick ref={kick} autoPlay className="h-24 w-auto" />
+        </button>
 
         {notice ? (
           <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-6" role="status">
