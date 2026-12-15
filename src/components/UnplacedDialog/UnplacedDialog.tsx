@@ -31,7 +31,7 @@ export function UnplacedDialog({ unplaced, cargoItems, onClose }: {
             <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{t.unplaced_dialog_sub}</p>
           </div>
           <button ref={closeBtn} onClick={onClose} aria-label={t.common_close}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
             <X size={16} />
           </button>
         </div>

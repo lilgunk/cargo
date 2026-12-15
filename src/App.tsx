@@ -162,8 +162,8 @@ function CargoApp() {
   });
 
   return (
-    <div className="h-screen flex bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 overflow-hidden">
-      <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+    <div className="h-dvh flex bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 overflow-hidden">
+      <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} mayLeave={mayLeave} />
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <div key={activeTab} className="flex-1 flex flex-col overflow-hidden min-w-0 animate-fade-in">
           {activeTab === 'settings' ? (

@@ -29,7 +29,7 @@ export function ImportDrop({ onImport }: { onImport: (text: string) => boolean }
           over ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-slate-600 hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-blue-900/10'
         }`}>
         <div className="w-10 h-10 bg-gray-100 dark:bg-slate-700 rounded-xl flex items-center justify-center mx-auto mb-3">
-          <FileUp size={20} className="text-gray-400" />
+          <FileUp size={20} className="text-gray-500 dark:text-slate-400" />
         </div>
         <p className="text-sm text-gray-500 dark:text-slate-400">{t.dash_drag}</p>
         <p className="text-xs text-blue-600 font-medium mt-1">{t.dash_or_file}</p>

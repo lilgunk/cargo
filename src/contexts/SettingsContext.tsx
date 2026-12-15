@@ -40,6 +40,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     else html.classList.remove('dark');
   }, [theme]);
 
+  // screen readers pick the voice from the page language
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
   return (
     <Ctx.Provider value={{ lang, setLang, theme, setTheme, t: TRANSLATIONS[lang] }}>
       {children}

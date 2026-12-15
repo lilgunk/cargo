@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* native scrollbars, inputs and date pickers follow the theme */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
 body {
   margin: 0;
   overflow: hidden;
@@ -18,4 +22,15 @@ body {
 
 .animate-fade-in {
   animation: fadeIn 0.2s ease-out both;
+}
+
+/* keyboard focus is visible on every control */
+:where(button, a, summary, input[type="range"], input[type="checkbox"]):focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .animate-fade-in { animation: none; }
 }

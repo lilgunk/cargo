@@ -10,7 +10,8 @@ import { Eye, EyeOff, Mail, Lock, User, MailCheck } from 'lucide-react';
 type Mode = 'login' | 'register' | 'forgot';
 type Notice = { kind: 'confirm' | 'reset'; email: string } | null;
 
-const LANG_FLAGS: Record<Lang, string> = { ru: '🇷🇺', pl: '🇵🇱', en: '🇬🇧' };
+// no flag emoji: Windows shows them as plain letters ("PL PL")
+const LANG_NAMES: Record<Lang, string> = { ru: 'Русский', pl: 'Polski', en: 'English' };
 const LANGS: Lang[] = ['pl', 'ru', 'en'];
 
 export default function AuthPage() {
@@ -75,19 +76,19 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="h-dvh overflow-y-auto bg-gray-50 flex [color-scheme:light]">
       {/* Left — form */}
-      <div className="flex-1 flex flex-col justify-center px-8 lg:px-16 max-w-lg relative">
+      <div className="flex-1 min-w-0 min-h-full h-fit flex flex-col justify-center px-5 sm:px-8 lg:px-16 pt-20 pb-8 max-w-lg mx-auto lg:mx-0 relative">
         {/* Lang switcher */}
-        <div className="absolute top-6 right-8 flex gap-1.5">
+        <div className="absolute top-6 right-5 sm:right-8 flex gap-1.5">
           {LANGS.map(l => (
-            <button key={l} onClick={() => setLang(l)}
+            <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l} aria-label={LANG_NAMES[l]} title={LANG_NAMES[l]}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                 lang === l
                   ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}>
-              {LANG_FLAGS[l]} {l.toUpperCase()}
+              {l.toUpperCase()}
             </button>
           ))}
         </div>
@@ -116,7 +117,7 @@ export default function AuthPage() {
                 {resent ? t.auth_resent : t.auth_resend}
               </button>
             )}
-            {error && <div className="mt-3 text-sm text-red-600">{error}</div>}
+            {error && <div role="alert" className="mt-3 text-sm text-red-700">{error}</div>}
             <div className="mt-6 pt-4 border-t border-blue-100">
               <button type="button" onClick={() => switchMode('login')} className="text-sm text-gray-600 hover:text-gray-900 font-medium">
                 ← {t.auth_back_to_login}
@@ -145,41 +146,41 @@ export default function AuthPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_name}</label>
+              <label htmlFor="auth-name" className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_name}</label>
               <div className="relative">
-                <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input type="text" value={name} onChange={e => setName(e.target.value)}
+                <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+                <input id="auth-name" autoComplete="name" type="text" value={name} onChange={e => setName(e.target.value)}
                   placeholder={t.auth_name_placeholder} required
-                  className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
+                  className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-500 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_email}</label>
+            <label htmlFor="auth-email" className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_email}</label>
             <div className="relative">
-              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+              <input id="auth-email" autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="email@example.com" required
-                className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
+                className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-500 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
             </div>
           </div>
 
           {mode !== 'forgot' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_password}</label>
+            <label htmlFor="auth-password" className="block text-sm font-medium text-gray-700 mb-1.5">{t.auth_password}</label>
             <div className="relative">
-              <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input type={showPass ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
+              <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+              <input id="auth-password" aria-describedby={mode === 'register' ? 'auth-password-hint' : undefined} type={showPass ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••" required minLength={mode === 'register' ? 8 : undefined}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                className="w-full pl-9 pr-10 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
-              <button type="button" onClick={() => setShowPass(v => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                className="w-full pl-9 pr-10 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-500 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-colors" />
+              <button type="button" onClick={() => setShowPass(v => !v)} aria-label={showPass ? t.auth_hide_password : t.auth_show_password}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded text-gray-500 hover:text-gray-600 transition-colors">
                 {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            {mode === 'register' && <p className="text-xs text-gray-400 mt-1.5">{t.auth_password_hint}</p>}
+            {mode === 'register' && <p id="auth-password-hint" className="text-xs text-gray-500 mt-1.5">{t.auth_password_hint}</p>}
           </div>
           )}
 
@@ -192,7 +193,7 @@ export default function AuthPage() {
           )}
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-600 text-sm" role="alert">
+            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-700 text-sm" role="alert">
               {error}
               {unconfirmed && (
                 <button type="button" onClick={async () => { await handleResend(); setNotice({ kind: 'confirm', email }); }}
@@ -203,10 +204,10 @@ export default function AuthPage() {
             </div>
           )}
 
-          <button type="submit" disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold rounded-xl py-2.5 text-sm transition-colors flex items-center justify-center gap-2 mt-1">
+          <button type="submit" disabled={loading} aria-busy={loading}
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold rounded-xl py-2.5 text-sm transition-colors flex items-center justify-center gap-2 mt-1">
             {loading
-              ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />{t.auth_wait}</>
               : mode === 'login' ? t.auth_login_btn : mode === 'register' ? t.auth_register_btn : t.auth_send_reset
             }
           </button>
@@ -224,7 +225,7 @@ export default function AuthPage() {
       </div>
 
       {/* Right — illustration */}
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-blue-50 to-indigo-100 items-center justify-center relative overflow-hidden">
+      <div aria-hidden="true" className="hidden lg:flex flex-1 min-h-full bg-gradient-to-br from-blue-50 to-indigo-100 items-center justify-center relative overflow-hidden">
         <div className="absolute inset-0 opacity-5"
           style={{ backgroundImage: 'linear-gradient(#3b82f6 1px, transparent 1px), linear-gradient(90deg, #3b82f6 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div className="relative z-10 text-center px-12">

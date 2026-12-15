@@ -6,10 +6,10 @@ import type { Lang } from '../../i18n/translations';
 export function SettingsView() {
   const { lang, setLang, theme, setTheme, t } = useSettings();
 
-  const LANGS: { id: Lang; label: string; native: string; flag: string }[] = [
-    { id: 'ru', label: 'Русский', native: 'Русский', flag: '🇷🇺' },
-    { id: 'pl', label: 'Polski',  native: 'Polski',  flag: '🇵🇱' },
-    { id: 'en', label: 'English', native: 'English', flag: '🇬🇧' },
+  const LANGS: { id: Lang; native: string }[] = [
+    { id: 'ru', native: 'Русский' },
+    { id: 'pl', native: 'Polski' },
+    { id: 'en', native: 'English' },
   ];
 
   const THEMES: { id: Theme; icon: typeof Sun; label: string; desc: string; preview: string }[] = [
@@ -21,14 +21,14 @@ export function SettingsView() {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-      <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 flex items-center px-8 flex-shrink-0">
+      <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 flex items-center px-4 sm:px-8 flex-shrink-0">
         <div>
           <h1 className="font-bold text-gray-900 dark:text-gray-100">{t.settings_title}</h1>
-          <p className="text-xs text-gray-400 dark:text-slate-500">{t.settings_saved}</p>
+          <p className="text-xs text-gray-500 dark:text-slate-400">{t.settings_saved}</p>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto p-8 max-w-2xl">
+      <main className="flex-1 overflow-y-auto p-4 sm:p-8 max-w-2xl">
         {/* Language */}
         <section className="mb-10">
           <div className="flex items-center gap-2 mb-4">
@@ -37,14 +37,14 @@ export function SettingsView() {
           </div>
           <div className="grid grid-cols-3 gap-3">
             {LANGS.map(l => (
-              <button key={l.id} onClick={() => setLang(l.id)}
-                className={`flex flex-col items-center gap-3 p-5 rounded-2xl border-2 transition-all ${
+              <button key={l.id} onClick={() => setLang(l.id)} aria-pressed={lang === l.id} lang={l.id}
+                className={`flex flex-col items-center gap-3 p-3 sm:p-5 rounded-2xl border-2 transition-all ${
                   lang === l.id
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700'
                 }`}>
-                <span className="text-3xl">{l.flag}</span>
-                <div className="text-center">
+                <div className="text-center min-w-0">
+                  <div aria-hidden="true" className="text-lg font-bold text-gray-500 dark:text-slate-400">{l.id.toUpperCase()}</div>
                   <div className={`text-sm font-semibold ${lang === l.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
                     {l.native}
                   </div>
@@ -69,8 +69,8 @@ export function SettingsView() {
             {THEMES.map(th => {
               const Icon = th.icon;
               return (
-                <button key={th.id} onClick={() => setTheme(th.id)}
-                  className={`flex flex-col gap-3 p-5 rounded-2xl border-2 transition-all text-left ${
+                <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
+                  className={`flex flex-col gap-3 p-3 sm:p-5 rounded-2xl border-2 transition-all text-left ${
                     theme === th.id
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                       : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500 bg-white dark:bg-slate-800'
@@ -89,7 +89,7 @@ export function SettingsView() {
                       <div className={`text-sm font-semibold ${theme === th.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
                         <Icon size={14} className="inline mr-1.5 mb-0.5" />{th.label}
                       </div>
-                      <div className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">{th.desc}</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{th.desc}</div>
                     </div>
                     {theme === th.id && (
                       <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0">

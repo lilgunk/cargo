@@ -1,23 +1,21 @@
 export type Lang = 'ru' | 'pl' | 'en';
 
 const ru = {
+  auth_show_password: 'Показать пароль', auth_hide_password: 'Скрыть пароль', auth_wait: 'Подождите…', admin_role_admin: 'Администратор', admin_role_user: 'Пользователь', admin_col_actions: 'Действия',
   // Nav
-  nav_home: 'Главная', nav_projects: 'Проекты', nav_transport: 'Транспорт',
-  nav_cargo: 'Грузы', nav_optimization: 'Оптимизация', nav_results: 'Результаты',
+  nav_home: 'Главная', nav_projects: 'Проекты',
+  nav_optimization: 'Оптимизация',
   nav_settings: 'Настройки', nav_admin: 'Админ', nav_logout: 'Выйти',
 
   // Dashboard
-  dash_title: 'Главная', dash_subtitle: 'Обзор ваших проектов и последних действий',
-  dash_new_project: 'Новый проект', dash_stat_projects: 'Проекты',
-  dash_stat_active: 'активных', dash_stat_transport: 'Транспорт',
-  dash_stat_cargo: 'Грузы', dash_stat_fill: 'Заполненность',
+  dash_title: 'Главная',
+  dash_new_project: 'Новый проект',
+
   dash_recent: 'Последние проекты', dash_all: 'Все проекты',
-  dash_quick: 'Быстрая оптимизация',
-  dash_quick_sub: 'Создайте новую оптимизацию за несколько шагов',
+
   dash_hero_title: 'Всё влезет. Впритык.', dash_hero_sub: 'Спланируйте загрузку, пока не пришлось дотаптывать ботинком.',
   dash_replay: 'Пнуть ещё раз',
   dash_drag: 'Перетащите файл проекта (.nastyk.json)', dash_or_file: 'или выберите файл',
-  dash_create_opt: 'Создать оптимизацию', dash_3d: '3D превью', dash_soon: 'скоро',
 
   // Modal
   modal_title: 'Новый проект', modal_name: 'Название проекта',
@@ -36,9 +34,8 @@ const ru = {
   left_add: 'Добавить груз', left_box: 'Коробка', left_pallet: 'Палета',
   left_length_mm: 'Длина (мм)', left_width_mm: 'Ширина (мм)',
   left_height_mm: 'Высота (мм)', left_weight_kg: 'Вес (кг)', left_qty: 'Количество',
-  left_list: 'Список грузов', left_list_empty: 'Грузов пока нет — добавьте первый в форме выше.', left_total_weight: 'Общий вес', left_total_items: 'Всего мест',
-  left_err_dim_length: 'длина', left_err_dim_width: 'ширина', left_err_dim_height: 'высота',
-  left_err_oversize: 'Не влезет', left_err_volume: 'Не хватает места в кузове (объём превышен)',
+  left_list: 'Список грузов', left_list_empty: 'Грузов пока нет — добавьте первый в форме выше.', left_total_items: 'Всего мест',
+
   left_name: 'Название', left_name_ph: 'Например: Холодильник',
   left_rotation: 'Поворот', left_rot_none: 'Нельзя поворачивать', left_rot_horizontal: 'Только по горизонтали (верх остаётся вверху)', left_rot_any: 'Любой (можно класть на бок)',
   left_rot_none_short: 'без поворота', left_rot_horizontal_short: 'поворот 90°', left_rot_any_short: 'любой бок',
@@ -72,7 +69,7 @@ const ru = {
   right_volume_short: 'Объём',
   right_before: 'До расчёта: сумма грузов из списка',
   right_over: 'больше, чем допускает машина',
-  dash_import: 'Открыть файл',
+
   dash_continue_title: 'Текущий проект',
   dash_continue: 'Продолжить',
   dash_plan_ready: 'План готов: {p} из {n} шт.',
@@ -108,12 +105,12 @@ const ru = {
   left_floor_only: 'Только на пол (тяжёлый груз)', left_floor_only_tag: 'только пол',
 
   // RightPanel
-  right_title: 'Результат укладки', right_optimal: 'Оптимально',
-  right_partial: 'Частично', right_low: 'Мало груза', right_occupied: 'Занято пространства',
-  right_volume: 'Используемый объем', right_weight: 'Общий вес',
-  right_places: 'Количество мест', right_free: 'Свободный объем',
+  right_title: 'Результат укладки',
+
+  right_volume: 'Используемый объем',
+  right_places: 'Количество мест',
   right_optimize: 'Рассчитать укладку', right_optimizing: 'Расчёт...',
-  right_placed: 'Размещённые грузы', right_actions: 'Действия',
+
   right_clear: 'Очистить загрузку', right_report: 'Сгенерировать отчет',
   unit_kg: 'кг', unit_pcs: 'шт.', unit_m3: 'м³',
   view_title: 'Вид загрузки', view_photo: 'Фото', view_side_short: 'Бок', view_rear_short: 'Зад', view_top_short: 'Сверху',
@@ -128,7 +125,7 @@ const ru = {
   right_verified: 'Проверено: 0 нарушений', right_violations: 'Нарушений при проверке',
   right_unplaced: 'Не поместилось', right_all_placed: 'Все грузы размещены',
   right_best_of: 'Лучший из {n} вариантов укладки', right_heuristic_note: 'Результат эвристики: хорошая, но не гарантированно наилучшая укладка.',
-  right_placed_weight: 'Масса в кузове', right_cargo_volume: 'Объём всех грузов',
+  right_placed_weight: 'Масса в кузове',
   reason_TOO_LARGE: 'Больше грузового отсека', reason_DOOR_OPENING: 'Не проходит в задние двери',
   reason_PAYLOAD_EXCEEDED: 'Превышена грузоподъёмность', reason_NO_SPACE: 'Не осталось места', reason_DELIVERY_ORDER: 'Место есть только за грузом для более поздней точки', reason_NO_FLOOR_SPACE: 'Нет места на полу (груз только на пол)',
   hint_NO_FLOOR_SPACE: 'Освободите пол: разрешите ставить другие грузы сверху или снимите отметку «только на пол».',
@@ -144,9 +141,9 @@ const ru = {
   auth_register_title: 'Создать аккаунт', auth_register_sub: 'Зарегистрируйтесь и начните планировать загрузку',
   auth_name: 'Имя', auth_name_placeholder: 'Иван Иванов',
   auth_email: 'Email', auth_password: 'Пароль',
-  auth_remember: 'Запомнить меня', auth_forgot: 'Забыли пароль?',
+  auth_forgot: 'Забыли пароль?',
   auth_login_btn: 'Войти', auth_register_btn: 'Создать аккаунт',
-  auth_or_via: 'или войдите через',
+
   auth_no_account: 'Нет аккаунта?', auth_have_account: 'Уже есть аккаунт?',
   auth_go_register: 'Зарегистрируйтесь', auth_go_login: 'Войти',
   auth_err_invalid_credentials: 'Неверный email или пароль', auth_err_email_not_confirmed: 'Email ещё не подтверждён — откройте ссылку из письма.',
@@ -177,21 +174,19 @@ const ru = {
 };
 
 const pl: typeof ru = {
-  nav_home: 'Strona główna', nav_projects: 'Projekty', nav_transport: 'Transport',
-  nav_cargo: 'Ładunki', nav_optimization: 'Optymalizacja', nav_results: 'Wyniki',
+  auth_show_password: 'Pokaż hasło', auth_hide_password: 'Ukryj hasło', auth_wait: 'Chwileczkę…', admin_role_admin: 'Administrator', admin_role_user: 'Użytkownik', admin_col_actions: 'Działania',
+  nav_home: 'Strona główna', nav_projects: 'Projekty',
+  nav_optimization: 'Optymalizacja',
   nav_settings: 'Ustawienia', nav_admin: 'Admin', nav_logout: 'Wyloguj',
 
-  dash_title: 'Strona główna', dash_subtitle: 'Przegląd projektów i ostatnich działań',
-  dash_new_project: 'Nowy projekt', dash_stat_projects: 'Projekty',
-  dash_stat_active: 'aktywnych', dash_stat_transport: 'Transport',
-  dash_stat_cargo: 'Ładunki', dash_stat_fill: 'Wypełnienie',
+  dash_title: 'Strona główna',
+  dash_new_project: 'Nowy projekt',
+
   dash_recent: 'Ostatnie projekty', dash_all: 'Wszystkie projekty',
-  dash_quick: 'Szybka optymalizacja',
-  dash_quick_sub: 'Utwórz nową optymalizację załadunku w kilku krokach',
+
   dash_hero_title: 'Wszystko wejdzie. Na styk.', dash_hero_sub: 'Zaplanuj załadunek, zanim trzeba będzie dopychać butem.',
   dash_replay: 'Kopnij jeszcze raz',
   dash_drag: 'Przeciągnij plik projektu (.nastyk.json)', dash_or_file: 'lub wybierz plik',
-  dash_create_opt: 'Utwórz optymalizację', dash_3d: 'Podgląd 3D', dash_soon: 'wkrótce',
 
   modal_title: 'Nowy projekt', modal_name: 'Nazwa projektu',
   modal_placeholder: 'Np.: Dostawa mebli', modal_vehicle: 'Wybierz pojazd',
@@ -207,9 +202,8 @@ const pl: typeof ru = {
   left_add: 'Dodaj ładunek', left_box: 'Pudełko', left_pallet: 'Paleta',
   left_length_mm: 'Długość (mm)', left_width_mm: 'Szerokość (mm)',
   left_height_mm: 'Wysokość (mm)', left_weight_kg: 'Waga (kg)', left_qty: 'Ilość',
-  left_list: 'Lista ładunków', left_list_empty: 'Brak ładunków — dodaj pierwszy w formularzu powyżej.', left_total_weight: 'Łączna waga', left_total_items: 'Łącznie',
-  left_err_dim_length: 'długość', left_err_dim_width: 'szerokość', left_err_dim_height: 'wysokość',
-  left_err_oversize: 'Nie mieści się', left_err_volume: 'Brak miejsca w przestrzeni ładunkowej',
+  left_list: 'Lista ładunków', left_list_empty: 'Brak ładunków — dodaj pierwszy w formularzu powyżej.', left_total_items: 'Łącznie',
+
   left_name: 'Nazwa', left_name_ph: 'Np. Lodówka',
   left_rotation: 'Obracanie', left_rot_none: 'Nie obracać', left_rot_horizontal: 'Tylko w poziomie (góra zostaje u góry)', left_rot_any: 'Dowolnie (można położyć na boku)',
   left_rot_none_short: 'bez obracania', left_rot_horizontal_short: 'obrót 90°', left_rot_any_short: 'dowolny bok',
@@ -243,7 +237,7 @@ const pl: typeof ru = {
   right_volume_short: 'Objętość',
   right_before: 'Przed obliczeniem: suma ładunków z listy',
   right_over: 'więcej, niż pozwala pojazd',
-  dash_import: 'Otwórz plik',
+
   dash_continue_title: 'Bieżący projekt',
   dash_continue: 'Kontynuuj',
   dash_plan_ready: 'Plan gotowy: {p} z {n} szt.',
@@ -278,12 +272,12 @@ const pl: typeof ru = {
   left_err_pallet_height: 'Wysokość musi być większa niż sama paleta (144 mm)',
   left_floor_only: 'Tylko na podłodze (ciężki ładunek)', left_floor_only_tag: 'tylko podłoga',
 
-  right_title: 'Wynik rozmieszczenia', right_optimal: 'Optymalnie',
-  right_partial: 'Częściowo', right_low: 'Mało ładunku', right_occupied: 'Zajęta przestrzeń',
-  right_volume: 'Używana objętość', right_weight: 'Łączna waga',
-  right_places: 'Liczba miejsc', right_free: 'Wolna objętość',
+  right_title: 'Wynik rozmieszczenia',
+
+  right_volume: 'Używana objętość',
+  right_places: 'Liczba miejsc',
   right_optimize: 'Rozmieść ładunek', right_optimizing: 'Obliczanie...',
-  right_placed: 'Rozmieszczone ładunki', right_actions: 'Działania',
+
   right_clear: 'Wyczyść załadunek', right_report: 'Generuj raport',
   unit_kg: 'kg', unit_pcs: 'szt.', unit_m3: 'm³',
   view_title: 'Widok załadunku', view_photo: 'Zdjęcie', view_side_short: 'Bok', view_rear_short: 'Tył', view_top_short: 'Góra',
@@ -298,7 +292,7 @@ const pl: typeof ru = {
   right_verified: 'Sprawdzono: 0 naruszeń', right_violations: 'Naruszeń przy weryfikacji',
   right_unplaced: 'Nie zmieszczono', right_all_placed: 'Wszystkie ładunki rozmieszczone',
   right_best_of: 'Najlepszy z {n} wariantów ułożenia', right_heuristic_note: 'Wynik heurystyki: dobre, ale nie gwarantowanie najlepsze ułożenie.',
-  right_placed_weight: 'Masa w przestrzeni', right_cargo_volume: 'Objętość wszystkich ładunków',
+  right_placed_weight: 'Masa w przestrzeni',
   reason_TOO_LARGE: 'Większy niż przestrzeń ładunkowa', reason_DOOR_OPENING: 'Nie przechodzi przez tylne drzwi',
   reason_PAYLOAD_EXCEEDED: 'Przekroczona ładowność', reason_NO_SPACE: 'Brak wolnego miejsca', reason_DELIVERY_ORDER: 'Wolne miejsce jest tylko za ładunkiem na dalszy przystanek', reason_NO_FLOOR_SPACE: 'Brak miejsca na podłodze (ładunek tylko na podłogę)',
   hint_NO_FLOOR_SPACE: 'Zwolnij podłogę: pozwól piętrować inne ładunki albo odznacz „tylko na podłodze”.',
@@ -313,9 +307,9 @@ const pl: typeof ru = {
   auth_register_title: 'Utwórz konto', auth_register_sub: 'Zarejestruj się i zacznij planować załadunek',
   auth_name: 'Imię', auth_name_placeholder: 'Jan Kowalski',
   auth_email: 'Email', auth_password: 'Hasło',
-  auth_remember: 'Zapamiętaj mnie', auth_forgot: 'Zapomniałeś hasła?',
+  auth_forgot: 'Zapomniałeś hasła?',
   auth_login_btn: 'Zaloguj się', auth_register_btn: 'Utwórz konto',
-  auth_or_via: 'lub zaloguj się przez',
+
   auth_no_account: 'Nie masz konta?', auth_have_account: 'Masz już konto?',
   auth_go_register: 'Zarejestruj się', auth_go_login: 'Zaloguj się',
   auth_err_invalid_credentials: 'Nieprawidłowy email lub hasło', auth_err_email_not_confirmed: 'Email nie został jeszcze potwierdzony — otwórz link z wiadomości.',
@@ -345,21 +339,19 @@ const pl: typeof ru = {
 };
 
 const en: typeof ru = {
-  nav_home: 'Home', nav_projects: 'Projects', nav_transport: 'Transport',
-  nav_cargo: 'Cargo', nav_optimization: 'Optimization', nav_results: 'Results',
+  auth_show_password: 'Show password', auth_hide_password: 'Hide password', auth_wait: 'Please wait…', admin_role_admin: 'Administrator', admin_role_user: 'User', admin_col_actions: 'Actions',
+  nav_home: 'Home', nav_projects: 'Projects',
+  nav_optimization: 'Optimization',
   nav_settings: 'Settings', nav_admin: 'Admin', nav_logout: 'Logout',
 
-  dash_title: 'Home', dash_subtitle: 'Overview of your projects and recent actions',
-  dash_new_project: 'New project', dash_stat_projects: 'Projects',
-  dash_stat_active: 'active', dash_stat_transport: 'Transport',
-  dash_stat_cargo: 'Cargo', dash_stat_fill: 'Fill rate',
+  dash_title: 'Home',
+  dash_new_project: 'New project',
+
   dash_recent: 'Recent projects', dash_all: 'All projects',
-  dash_quick: 'Quick optimization',
-  dash_quick_sub: 'Create a new load optimization in a few steps',
+
   dash_hero_title: 'It all fits. Just about.', dash_hero_sub: 'Plan the load before you need the boot.',
   dash_replay: 'Kick it again',
   dash_drag: 'Drop a project file (.nastyk.json)', dash_or_file: 'or choose a file',
-  dash_create_opt: 'Create optimization', dash_3d: '3D preview', dash_soon: 'soon',
 
   modal_title: 'New project', modal_name: 'Project name',
   modal_placeholder: 'E.g.: Furniture delivery', modal_vehicle: 'Select vehicle',
@@ -375,9 +367,8 @@ const en: typeof ru = {
   left_add: 'Add cargo', left_box: 'Box', left_pallet: 'Pallet',
   left_length_mm: 'Length (mm)', left_width_mm: 'Width (mm)',
   left_height_mm: 'Height (mm)', left_weight_kg: 'Weight (kg)', left_qty: 'Quantity',
-  left_list: 'Cargo list', left_list_empty: 'No cargo yet — add the first item in the form above.', left_total_weight: 'Total weight', left_total_items: 'Total items',
-  left_err_dim_length: 'length', left_err_dim_width: 'width', left_err_dim_height: 'height',
-  left_err_oversize: 'Does not fit', left_err_volume: 'Not enough space in cargo area',
+  left_list: 'Cargo list', left_list_empty: 'No cargo yet — add the first item in the form above.', left_total_items: 'Total items',
+
   left_name: 'Name', left_name_ph: 'e.g. Fridge',
   left_rotation: 'Rotation', left_rot_none: 'Do not rotate', left_rot_horizontal: 'Horizontal only (top stays up)', left_rot_any: 'Any (may lie on its side)',
   left_rot_none_short: 'no rotation', left_rot_horizontal_short: 'turn 90°', left_rot_any_short: 'any side',
@@ -411,7 +402,7 @@ const en: typeof ru = {
   right_volume_short: 'Volume',
   right_before: 'Before computing: total of the cargo list',
   right_over: 'more than the vehicle allows',
-  dash_import: 'Open a file',
+
   dash_continue_title: 'Current project',
   dash_continue: 'Continue',
   dash_plan_ready: 'Plan ready: {p} of {n} pcs',
@@ -446,12 +437,12 @@ const en: typeof ru = {
   left_err_pallet_height: 'Height must be greater than the pallet itself (144 mm)',
   left_floor_only: 'Floor only (heavy cargo)', left_floor_only_tag: 'floor only',
 
-  right_title: 'Placement result', right_optimal: 'Optimal',
-  right_partial: 'Partial', right_low: 'Low cargo', right_occupied: 'Space occupied',
-  right_volume: 'Used volume', right_weight: 'Total weight',
-  right_places: 'Number of items', right_free: 'Free volume',
+  right_title: 'Placement result',
+
+  right_volume: 'Used volume',
+  right_places: 'Number of items',
   right_optimize: 'Plan the load', right_optimizing: 'Calculating...',
-  right_placed: 'Placed cargo', right_actions: 'Actions',
+
   right_clear: 'Clear load', right_report: 'Generate report',
   unit_kg: 'kg', unit_pcs: 'pcs', unit_m3: 'm³',
   view_title: 'Load view', view_photo: 'Photo', view_side_short: 'Side', view_rear_short: 'Rear', view_top_short: 'Top',
@@ -466,7 +457,7 @@ const en: typeof ru = {
   right_verified: 'Verified: 0 violations', right_violations: 'Verification violations',
   right_unplaced: 'Did not fit', right_all_placed: 'All cargo placed',
   right_best_of: 'Best of {n} packing variants', right_heuristic_note: 'Heuristic result: a good, but not guaranteed best, arrangement.',
-  right_placed_weight: 'Weight loaded', right_cargo_volume: 'Volume of all cargo',
+  right_placed_weight: 'Weight loaded',
   reason_TOO_LARGE: 'Larger than the cargo space', reason_DOOR_OPENING: 'Does not pass the rear door',
   reason_PAYLOAD_EXCEEDED: 'Payload exceeded', reason_NO_SPACE: 'No room left', reason_DELIVERY_ORDER: 'Only room is behind cargo for a later stop', reason_NO_FLOOR_SPACE: 'No floor space left (floor-only cargo)',
   hint_NO_FLOOR_SPACE: 'Free the floor: allow stacking other cargo or untick "floor only".',
@@ -481,9 +472,9 @@ const en: typeof ru = {
   auth_register_title: 'Create account', auth_register_sub: 'Register and start planning loads',
   auth_name: 'Name', auth_name_placeholder: 'John Doe',
   auth_email: 'Email', auth_password: 'Password',
-  auth_remember: 'Remember me', auth_forgot: 'Forgot password?',
+  auth_forgot: 'Forgot password?',
   auth_login_btn: 'Sign in', auth_register_btn: 'Create account',
-  auth_or_via: 'or sign in with',
+
   auth_no_account: "Don't have an account?", auth_have_account: 'Already have an account?',
   auth_go_register: 'Register', auth_go_login: 'Sign in',
   auth_err_invalid_credentials: 'Wrong email or password', auth_err_email_not_confirmed: 'Email not confirmed yet — open the link from the message.',

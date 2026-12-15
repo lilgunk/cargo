@@ -676,14 +676,14 @@ export function ContainerView({ store }: { store: CargoStore }) {
     { id: 'side', label: t.view_side },
     { id: 'rear', label: t.view_rear },
   ];
-  const iconBtn = 'p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-gray-200 transition-colors';
+  const iconBtn = 'p-2 sm:p-1.5 rounded-md text-gray-500 dark:text-slate-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-gray-200 transition-colors';
   const is3d = view !== 'photo';
 
   return (
     <div className="order-first lg:order-none flex-shrink-0 lg:flex-shrink h-[75vh] lg:h-auto lg:flex-1 bg-white dark:bg-slate-900 flex flex-col overflow-hidden min-w-0">
       {/* Header */}
-      <div className="h-11 border-b border-gray-200 dark:border-slate-700 flex items-center px-4 gap-3 flex-shrink-0">
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.view_title}</span>
+      <div className="min-h-11 border-b border-gray-200 dark:border-slate-700 flex flex-wrap items-center px-3 sm:px-4 py-1 gap-x-3 gap-y-1 flex-shrink-0">
+        <span className="hidden sm:inline text-sm font-semibold text-gray-800 dark:text-gray-100">{t.view_title}</span>
         <div className="flex rounded-lg bg-gray-100 dark:bg-slate-800 p-0.5" role="tablist" aria-label={t.view_title}>
           {views.map(v => (
             <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}
@@ -694,7 +694,7 @@ export function ContainerView({ store }: { store: CargoStore }) {
             </button>
           ))}
         </div>
-        <div className="flex-1" />
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
         {is3d && (
           <>
             <button className={iconBtn} onClick={() => setResetKey(k => k + 1)} title={t.view_reset} aria-label={t.view_reset}><RotateCcw size={14} /></button>
@@ -706,9 +706,13 @@ export function ContainerView({ store }: { store: CargoStore }) {
             </button>
           </>
         )}
-        <button className={iconBtn} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void frame.current?.requestFullscreen(); }} title={t.view_fullscreen} aria-label={t.view_fullscreen}>
-          <Maximize2 size={14} />
-        </button>
+        {/* iPhones have no full-screen mode for page elements */}
+        {document.fullscreenEnabled && (
+          <button className={iconBtn} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void frame.current?.requestFullscreen(); }} title={t.view_fullscreen} aria-label={t.view_fullscreen}>
+            <Maximize2 size={14} />
+          </button>
+        )}
+        </div>
       </div>
 
       {/* 3D / photo view */}

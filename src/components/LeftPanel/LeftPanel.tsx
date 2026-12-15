@@ -123,7 +123,7 @@ export function LeftPanel({ store }: { store: CargoStore }) {
           <button onClick={() => setDdOpen(o => !o)} aria-expanded={ddOpen} aria-label={`${t.left_vehicle}: ${vehicle.name}`}
             className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-xs text-gray-700 dark:text-gray-200 hover:border-gray-400 transition-colors">
             <span className="truncate">{vehicle.name}</span>
-            <ChevronDown size={13} className={`text-gray-400 flex-shrink-0 ml-1 transition-transform ${ddOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown size={13} className={`text-gray-500 dark:text-slate-400 flex-shrink-0 ml-1 transition-transform ${ddOpen ? 'rotate-180' : ''}`} />
           </button>
           {ddOpen && (
             <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg overflow-hidden z-20 shadow-lg">

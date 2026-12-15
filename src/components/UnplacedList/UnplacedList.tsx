@@ -40,7 +40,7 @@ export function UnplacedList({ unplaced, cargoItems }: { unplaced: UnplacedUnit[
         <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
           <AlertTriangle size={13} /> {t.right_unplaced} ({unplaced.length})
         </span>
-        <span className="text-[10px] text-gray-400 dark:text-slate-500 tabular-nums">{unplaced.length} / {total} {t.unit_pcs}</span>
+        <span className="text-[10px] text-gray-500 dark:text-slate-400 tabular-nums">{unplaced.length} / {total} {t.unit_pcs}</span>
       </div>
       <div className="space-y-2">
         {sorted.map(g => {
@@ -61,10 +61,10 @@ export function UnplacedList({ unplaced, cargoItems }: { unplaced: UnplacedUnit[
                       <span key={i.id} className="flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-[10px] text-gray-700 dark:text-gray-200">
                         <span className="w-2 h-2 rounded-sm flex-shrink-0" style={{ backgroundColor: i.color }} />
                         <span className="truncate">{i.name}</span>
-                        {i.count > 1 && <span className="text-gray-400">×{i.count}</span>}
+                        {i.count > 1 && <span className="text-gray-500 dark:text-slate-400">×{i.count}</span>}
                       </span>
                     ))}
-                    {g.items.length > 6 && <span className="px-1.5 py-0.5 text-[10px] text-gray-400">+{g.items.length - 6}</span>}
+                    {g.items.length > 6 && <span className="px-1.5 py-0.5 text-[10px] text-gray-500 dark:text-slate-400">+{g.items.length - 6}</span>}
                   </div>
                 </div>
               </div>
