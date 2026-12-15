@@ -11,6 +11,8 @@ type Props = {
   ref?: Ref<NaStykKickHandle>;
   /** Play once on mount. Default: false (shows the first frame until play()). */
   autoPlay?: boolean;
+  /** Render "Weszło." caption below the logo. Default: true. */
+  showWord?: boolean;
   onComplete?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -23,7 +25,7 @@ const prefersReducedMotion = () =>
  * NaStyk brand animation for the app. Transparent background, plays once per play() call.
  * With prefers-reduced-motion the final frame is shown right away.
  */
-export function NaStykKick({ ref, autoPlay = false, onComplete, className, style }: Props) {
+export function NaStykKick({ ref, autoPlay = false, showWord = true, onComplete, className, style }: Props) {
   const [frame, setFrame] = useState(() => (prefersReducedMotion() ? LAST_FRAME : 0));
   const raf = useRef(0);
   const onCompleteRef = useRef(onComplete);
@@ -59,5 +61,5 @@ export function NaStykKick({ ref, autoPlay = false, onComplete, className, style
     return () => cancelAnimationFrame(raf.current);
   }, [autoPlay, play]);
 
-  return <NaStykKickScene frame={frame} className={className} style={style} />;
+  return <NaStykKickScene frame={frame} showWord={showWord} className={className} style={style} />;
 }

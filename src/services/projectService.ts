@@ -5,12 +5,23 @@
 
 import type { CargoItem, PackingResult, Vehicle } from '../types';
 import type { PlanResult } from '../hooks/useCargoStore';
+import { looseUnits } from '../algorithm/transitStability';
 import { supabase } from '../lib/supabase';
 
 // Format id written into exported files. Kept from the app's first name (LoadOpti) so
 // files exported earlier can still be imported.
 export const PROJECT_FORMAT = 'loadopti-project';
 export const PROJECT_VERSION = 1;
+
+/** Lightweight operational metrics persisted inside SavedProject JSONB for instant list rendering. */
+export interface ProjectMetrics {
+  volPct: number;
+  massPct: number;
+  placedCount: number;
+  unplacedCount: number;
+  looseCount: number;
+  stopsCount: number;
+}
 
 export interface SavedProject {
   format: typeof PROJECT_FORMAT;
@@ -21,6 +32,7 @@ export interface SavedProject {
   vehicle: Vehicle;           // snapshot — the file stays readable if the catalog changes
   cargoItems: CargoItem[];
   plan: (PackingResult & Pick<PlanResult, 'sortBy' | 'positions' | 'variantsTried'>) | null;
+  summary?: ProjectMetrics;
 }
 
 /** One row of the project list — read without the (possibly large) saved plan. */
@@ -31,11 +43,19 @@ export interface ProjectSummary {
   vehicleName: string;
   units: number;       // cargo units in the project
   planned: boolean;    // a computed plan was saved with it
+  summary?: ProjectMetrics;
+}
+
+export function projectNeedsAttention(p: ProjectSummary): boolean {
+  const s = p.summary;
+  if (!s) return false;
+  return s.unplacedCount > 0 || s.looseCount > 0 || s.massPct > 100 || s.volPct > 100;
 }
 
 interface SummaryRow {
   id: string; name: string; saved_at: string;
   vehicle: string | null; cargo: { quantity?: number }[] | null; plan: unknown;
+  summary?: ProjectMetrics | null;
 }
 
 export const projectService = {
@@ -43,7 +63,7 @@ export const projectService = {
   async list(): Promise<ProjectSummary[]> {
     const { data, error } = await supabase
       .from('projects')
-      .select('id, name, saved_at, vehicle:data->vehicle->>name, cargo:data->cargoItems, plan:data->plan->unplaced')
+      .select('id, name, saved_at, vehicle:data->vehicle->>name, cargo:data->cargoItems, plan:data->plan->unplaced, summary:data->summary')
       .order('saved_at', { ascending: false });
     if (error) throw error;
     return ((data ?? []) as unknown as SummaryRow[]).map(r => ({
@@ -53,6 +73,7 @@ export const projectService = {
       vehicleName: r.vehicle ?? '',
       units: (r.cargo ?? []).reduce((s, c) => s + (Number(c.quantity) || 0), 0),
       planned: r.plan != null,
+      ...(r.summary ? { summary: r.summary } : {}),
     }));
   },
 
@@ -91,6 +112,25 @@ export const projectService = {
   },
 };
 
+export function computeProjectMetrics(vehicle: Vehicle, cargoItems: CargoItem[], plan: PackingResult | null): ProjectMetrics {
+  const maxVolumeMm3 = vehicle.length * vehicle.width * vehicle.height;
+  const activeVolumeMm3 = plan
+    ? plan.placed.reduce((s, u) => s + u.length * u.width * u.height, 0)
+    : cargoItems.reduce((s, c) => s + c.length * c.width * c.height * c.quantity, 0);
+  const activeWeight = plan
+    ? plan.placed.reduce((s, u) => s + u.weight, 0)
+    : cargoItems.reduce((s, c) => s + c.weight * c.quantity, 0);
+  const stops = new Set(cargoItems.map(c => c.stop ?? 1));
+  return {
+    volPct: maxVolumeMm3 > 0 ? Math.round((activeVolumeMm3 / maxVolumeMm3) * 100) : 0,
+    massPct: vehicle.maxWeight > 0 ? Math.round((activeWeight / vehicle.maxWeight) * 100) : 0,
+    placedCount: plan ? plan.placed.length : 0,
+    unplacedCount: plan ? plan.unplaced.length : 0,
+    looseCount: plan ? looseUnits(plan.placed, vehicle).length : 0,
+    stopsCount: cargoItems.length > 0 ? Math.max(1, stops.size) : 0,
+  };
+}
+
 export function buildProject(id: string, name: string, vehicle: Vehicle, cargoItems: CargoItem[], plan: PlanResult | null, now = new Date()): SavedProject {
   return {
     format: PROJECT_FORMAT,
@@ -101,6 +141,7 @@ export function buildProject(id: string, name: string, vehicle: Vehicle, cargoIt
     vehicle,
     cargoItems,
     plan: plan && { placed: plan.placed, unplaced: plan.unplaced, sortBy: plan.sortBy, positions: plan.positions, variantsTried: plan.variantsTried },
+    summary: computeProjectMetrics(vehicle, cargoItems, plan),
   };
 }
 

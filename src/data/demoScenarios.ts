@@ -1,0 +1,202 @@
+import type { CargoItem, VehicleId } from '../types';
+
+export type DemoScenarioId = 'agd' | 'pallets' | 'route';
+
+export interface DemoScenario {
+  id: DemoScenarioId;
+  vehicleId: VehicleId;
+  titleKey: 'dash_demo_agd_title' | 'dash_demo_pallets_title' | 'dash_demo_route_title';
+  subKey: 'dash_demo_agd_sub' | 'dash_demo_pallets_sub' | 'dash_demo_route_sub';
+  cargoItems: CargoItem[];
+}
+
+export const DEMO_SCENARIOS: DemoScenario[] = [
+  {
+    id: 'agd',
+    vehicleId: 'large',
+    titleKey: 'dash_demo_agd_title',
+    subKey: 'dash_demo_agd_sub',
+    cargoItems: [
+      {
+        id: 'demo-agd-fridge',
+        name: 'Lodówka 180 cm',
+        length: 700,
+        width: 650,
+        height: 1800,
+        weight: 85,
+        quantity: 2,
+        color: '#60a5fa',
+        rotation: 'horizontal',
+        stackable: false,
+        floorOnly: true,
+      },
+      {
+        id: 'demo-agd-washer',
+        name: 'Pralka 60×60',
+        length: 600,
+        width: 600,
+        height: 850,
+        weight: 72,
+        quantity: 2,
+        color: '#818cf8',
+        rotation: 'horizontal',
+        stackable: false,
+        floorOnly: true,
+      },
+      {
+        id: 'demo-agd-crate',
+        name: 'Skrzynia akcesoria',
+        length: 1000,
+        width: 500,
+        height: 450,
+        weight: 38,
+        quantity: 3,
+        color: '#fbbf24',
+        rotation: 'horizontal',
+        stackable: true,
+      },
+      {
+        id: 'demo-agd-box',
+        name: 'Karton 60×40×40',
+        length: 600,
+        width: 400,
+        height: 400,
+        weight: 12,
+        quantity: 14,
+        color: '#34d399',
+        rotation: 'any',
+        stackable: true,
+      },
+    ],
+  },
+  {
+    id: 'pallets',
+    vehicleId: 'medium',
+    titleKey: 'dash_demo_pallets_title',
+    subKey: 'dash_demo_pallets_sub',
+    cargoItems: [
+      {
+        id: 'demo-pal-eur',
+        name: 'Paleta EUR',
+        length: 1200,
+        width: 800,
+        height: 1250,
+        weight: 260,
+        quantity: 2,
+        color: '#fb923c',
+        rotation: 'horizontal',
+        stackable: false,
+        floorOnly: true,
+        kind: 'pallet',
+      },
+      {
+        id: 'demo-pal-half',
+        name: 'Półpaleta EUR ½',
+        length: 800,
+        width: 600,
+        height: 900,
+        weight: 120,
+        quantity: 1,
+        color: '#a78bfa',
+        rotation: 'horizontal',
+        stackable: false,
+        floorOnly: true,
+        kind: 'pallet',
+      },
+      {
+        id: 'demo-pal-box',
+        name: 'Karton zbiorczy',
+        length: 600,
+        width: 400,
+        height: 350,
+        weight: 14,
+        quantity: 12,
+        color: '#34d399',
+        rotation: 'any',
+        stackable: true,
+      },
+    ],
+  },
+  {
+    id: 'route',
+    vehicleId: 'large',
+    titleKey: 'dash_demo_route_title',
+    subKey: 'dash_demo_route_sub',
+    cargoItems: [
+      {
+        id: 'demo-rt-s1-box',
+        name: 'Paczka — punkt 1',
+        length: 600,
+        width: 400,
+        height: 400,
+        weight: 15,
+        quantity: 6,
+        color: '#f87171',
+        rotation: 'any',
+        stackable: true,
+        stop: 1,
+      },
+      {
+        id: 'demo-rt-s1-crate',
+        name: 'Skrzynia — punkt 1',
+        length: 800,
+        width: 500,
+        height: 450,
+        weight: 30,
+        quantity: 2,
+        color: '#fb923c',
+        rotation: 'horizontal',
+        stackable: true,
+        stop: 1,
+      },
+      {
+        id: 'demo-rt-s2-pal',
+        name: 'Paleta — punkt 2',
+        length: 1200,
+        width: 800,
+        height: 1100,
+        weight: 220,
+        quantity: 1,
+        color: '#fbbf24',
+        rotation: 'horizontal',
+        stackable: false,
+        floorOnly: true,
+        kind: 'pallet',
+        stop: 2,
+      },
+      {
+        id: 'demo-rt-s2-box',
+        name: 'Karton — punkt 2',
+        length: 500,
+        width: 400,
+        height: 350,
+        weight: 12,
+        quantity: 6,
+        color: '#34d399',
+        rotation: 'any',
+        stackable: true,
+        stop: 2,
+      },
+      {
+        id: 'demo-rt-s3-box',
+        name: 'Karton — punkt 3',
+        length: 600,
+        width: 400,
+        height: 400,
+        weight: 16,
+        quantity: 6,
+        color: '#60a5fa',
+        rotation: 'any',
+        stackable: true,
+        stop: 3,
+      },
+    ],
+  },
+];
+
+export function scenarioStats(s: DemoScenario) {
+  const units = s.cargoItems.reduce((sum, c) => sum + c.quantity, 0);
+  const weightKg = Math.round(s.cargoItems.reduce((sum, c) => sum + c.weight * c.quantity, 0));
+  const stops = new Set(s.cargoItems.map(c => c.stop ?? 1)).size;
+  return { units, weightKg, stops };
+}

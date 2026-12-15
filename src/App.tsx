@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { useSettings } from './contexts/SettingsContext';
@@ -11,9 +11,12 @@ import { Header } from './components/Header/Header';
 import { PlannerLayout } from './components/PlannerLayout/PlannerLayout';
 import { DashboardHome, ProjectsView } from './components/Dashboard/Dashboard';
 import type { ProjectsState } from './components/Dashboard/Dashboard';
+import { NewProjectModal } from './components/NewProjectModal/NewProjectModal';
 import { SettingsView } from './components/SettingsView/SettingsView';
+import type { DemoScenario } from './data/demoScenarios';
 import { buildProject, download, parseProject, planToCsv, projectService, slugify } from './services/projectService';
 import type { ProjectSummary, SavedProject } from './services/projectService';
+import { vehicleService } from './services/vehicleService';
 import type { CargoItem, VehicleId } from './types';
 
 /** What "saved" means: name, vehicle, cargo and whether a plan exists. */
@@ -31,6 +34,8 @@ function CargoApp() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [projects, setProjects] = useState<ProjectsState>({ list: [], loaded: false, failed: false });
   const [reload, setReload] = useState(0);
+  const [showQuickModal, setShowQuickModal] = useState(false);
+  const pendingOptimizeRef = useRef(false);
   const refreshProjects = () => setReload(n => n + 1);
 
   const { loadProject } = store;
@@ -104,6 +109,46 @@ function CargoApp() {
     }
   }
 
+  async function handleDuplicate(p: ProjectSummary) {
+    try {
+      const full = await projectService.get(p.id);
+      if (!full) return;
+      const copyName = `${full.name} ${t.projects_copy_suffix}`.slice(0, 120);
+      const copy: SavedProject = {
+        ...full,
+        id: crypto.randomUUID(),
+        name: copyName,
+        savedAt: new Date().toISOString(),
+      };
+      await projectService.save(copy);
+      refreshProjects();
+    } catch {
+      setProjects(s => ({ ...s, failed: true }));
+    }
+  }
+
+  function handleLoadDemo(scenario: DemoScenario) {
+    if (!mayLeave()) return;
+    const v = vehicleService.getById(scenario.vehicleId) ?? vehicleService.getDefault();
+    const demoName = t[scenario.titleKey];
+    const demoProject = buildProject(crypto.randomUUID(), demoName, v, scenario.cargoItems, null);
+    pendingOptimizeRef.current = true;
+    openProject(demoProject, false);
+    setActiveTab('optimization');
+  }
+
+  useEffect(() => {
+    if (!pendingOptimizeRef.current || store.cargoItems.length === 0) return;
+    pendingOptimizeRef.current = false;
+    void store.optimize();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once right after demo load
+  }, [store.cargoItems, store.vehicleId]);
+
+  function handleOpenSteps() {
+    if (store.plan && store.placed.length > 0) store.setStep(1);
+    setActiveTab('optimization');
+  }
+
   function handleImport(text: string): boolean {
     try {
       const p = parseProject(text);
@@ -161,25 +206,69 @@ function CargoApp() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const plannerHeader = activeTab === 'optimization' ? (
+    <Header
+      projectName={name}
+      onRename={setProjectName}
+      dirty={dirty}
+      lastSaved={lastSaved}
+      saveState={saveState}
+      canExportPlan={!!store.plan}
+      onSave={handleSave}
+      onExportJson={handleExportJson}
+      onExportCsv={handleExportCsv}
+    />
+  ) : undefined;
+
   return (
-    <div className="h-dvh flex bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 overflow-hidden">
-      <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} mayLeave={mayLeave} />
+    <div className={`h-dvh flex flex-col ${activeTab === 'optimization' ? 'bg-scene' : 'bg-page'} text-ink overflow-hidden`}>
+      {showQuickModal && (
+        <NewProjectModal
+          onConfirm={(n, vid) => { setShowQuickModal(false); handleNewProject(n, vid); }}
+          onClose={() => setShowQuickModal(false)}
+        />
+      )}
+      <NavSidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        mayLeave={mayLeave}
+        plannerSlot={plannerHeader}
+        onNewProject={() => setShowQuickModal(true)}
+      />
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <div key={activeTab} className="flex-1 flex flex-col overflow-hidden min-w-0 animate-fade-in">
           {activeTab === 'settings' ? (
             <SettingsView />
           ) : activeTab === 'projects' ? (
-            <ProjectsView projects={projects} currentId={projectId} onOpen={handleOpen} onDelete={handleDelete} onImport={handleImport} />
+            <ProjectsView
+              projects={projects}
+              currentId={projectId}
+              onOpen={handleOpen}
+              onDuplicate={handleDuplicate}
+              onDelete={handleDelete}
+              onImport={handleImport}
+            />
           ) : activeTab === 'optimization' ? (
-            <>
-              <Header projectName={name} onRename={setProjectName} dirty={dirty} lastSaved={lastSaved} saveState={saveState} canExportPlan={!!store.plan}
-                onSave={handleSave} onExportJson={handleExportJson} onExportCsv={handleExportCsv} />
-              <PlannerLayout store={store} projectName={name} />
-            </>
+            <PlannerLayout store={store} projectName={name} />
           ) : (
-            <DashboardHome store={store} projects={projects} currentId={projectId} projectName={name} dirty={dirty}
-              onContinue={() => setActiveTab('optimization')} onNewProject={handleNewProject}
-              onOpen={handleOpen} onShowAll={() => setActiveTab('projects')} onImport={handleImport} />
+            <DashboardHome
+              store={store}
+              projects={projects}
+              currentId={projectId}
+              projectName={name}
+              dirty={dirty}
+              saveState={saveState}
+              onContinue={() => setActiveTab('optimization')}
+              onOpenSteps={handleOpenSteps}
+              onSave={handleSave}
+              onNewProject={handleNewProject}
+              onLoadDemo={handleLoadDemo}
+              onOpen={handleOpen}
+              onDuplicate={handleDuplicate}
+              onDelete={handleDelete}
+              onShowAll={() => setActiveTab('projects')}
+              onImport={handleImport}
+            />
           )}
         </div>
       </div>
@@ -189,8 +278,8 @@ function CargoApp() {
 
 function Spinner() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <span className="w-8 h-8 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
+    <div className="min-h-screen bg-page flex items-center justify-center">
+      <span className="w-8 h-8 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
     </div>
   );
 }

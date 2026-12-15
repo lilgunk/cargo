@@ -17,13 +17,13 @@ const WHEEL_CAPS = WHEELS.map(wheelCap).join(' ');
 
 const NAVY_STROKE = { stroke: COLORS.navy, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
 
-type Props = { frame: number; className?: string; style?: CSSProperties; title?: string };
+type Props = { frame: number; showWord?: boolean; className?: string; style?: CSSProperties; title?: string };
 
 /**
  * The whole scene for one frame. Pure: same frame → same picture.
  * Used both by the in-app component and by the video render.
  */
-export function NaStykKickScene({ frame, className, style, title = 'NaStyk' }: Props) {
+export function NaStykKickScene({ frame, showWord = true, className, style, title = 'NaStyk' }: Props) {
   const st = sceneAt(frame);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const capsId = `nsk-caps-${uid}`;
@@ -105,19 +105,21 @@ export function NaStykKickScene({ frame, className, style, title = 'NaStyk' }: P
       <Burst cx={300} cy={22} rx={150} ry={74} rotate={5} fill={COLORS.blue} textFill={COLORS.white}
         label="TRZASK!" fontSize={66} {...st.trzask} />
 
-      <text
-        x={1427}
-        y={688}
-        textAnchor="middle"
-        fontFamily='"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif'
-        fontSize={84}
-        fontWeight={500}
-        fill={COLORS.navy}
-        opacity={st.word}
-        transform={`translate(0 ${(1 - st.word) * 14})`}
-      >
-        Weszło.
-      </text>
+      {showWord && (
+        <text
+          x={1427}
+          y={688}
+          textAnchor="middle"
+          fontFamily='"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif'
+          fontSize={84}
+          fontWeight={500}
+          fill={COLORS.navy}
+          opacity={st.word}
+          transform={`translate(0 ${(1 - st.word) * 14})`}
+        >
+          Weszło.
+        </text>
+      )}
     </svg>
   );
 }

@@ -19,28 +19,43 @@ export function UnplacedDialog({ unplaced, cargoItems, onClose }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // portal: a transformed ancestor (tab animation) must not clip the overlay
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in"
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="unplaced-title"
-        className="w-full max-w-md max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700">
-        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/55 p-4 animate-fade-in"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unplaced-title"
+        className="w-full max-w-md max-h-[82vh] flex flex-col bg-panel rounded-panel shadow-float border border-line/70"
+      >
+        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-3">
           <div>
-            <h2 id="unplaced-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t.unplaced_dialog_title}</h2>
-            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{t.unplaced_dialog_sub}</p>
+            <h2 id="unplaced-title" className="text-[18px] font-bold text-ink">{t.unplaced_dialog_title}</h2>
+            <p className="text-[13px] text-muted mt-0.5">{t.unplaced_dialog_sub}</p>
           </div>
-          <button ref={closeBtn} onClick={onClose} aria-label={t.common_close}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
-            <X size={16} />
+          <button
+            ref={closeBtn}
+            type="button"
+            onClick={onClose}
+            aria-label={t.common_close}
+            className="w-9 h-9 rounded-control flex items-center justify-center text-muted hover:text-ink hover:bg-field transition-colors"
+          >
+            <X size={18} />
           </button>
         </div>
-        <div className="px-5 pb-4 overflow-y-auto">
+
+        <div className="px-6 pb-4 overflow-y-auto">
           <UnplacedList unplaced={unplaced} cargoItems={cargoItems} />
         </div>
-        <div className="px-5 py-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
-          <button onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-gray-900 dark:bg-blue-600 text-white text-xs font-semibold hover:bg-gray-800 dark:hover:bg-blue-700 transition-colors">
+
+        <div className="px-6 py-4 border-t border-line/70 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="ns-btn-primary h-11 px-6"
+          >
             {t.unplaced_dialog_ok}
           </button>
         </div>

@@ -1,19 +1,42 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen, Cpu, Settings, LogOut, Crown, Home } from 'lucide-react';
+import { Crown, LogOut, Moon, Plus, Settings, Sun, Home, FolderOpen, Box } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 
-interface Props {
+export interface NavSidebarProps {
   activeTab: string;
   onTabChange: (id: string) => void;
   /** asked before signing out or opening the admin panel: both drop the open project */
   mayLeave?: () => boolean;
+  /** optional inline controls rendered inside the same 60px bar (used by the planner) */
+  plannerSlot?: ReactNode;
+  /** optional quick-create action shown on non-planner tabs */
+  onNewProject?: () => void;
 }
 
-export function NavSidebar({ activeTab, onTabChange, mayLeave = () => true }: Props) {
+/** Unified 60px top navigation bar (replaces the old dark sidebar + separate header). */
+export function NavSidebar({ activeTab, onTabChange, mayLeave = () => true, plannerSlot, onNewProject }: NavSidebarProps) {
   const { user, logout } = useAuth();
-  const { t } = useSettings();
+  const { t, theme, setTheme } = useSettings();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClick);
+    };
+  }, [menuOpen]);
 
   const initials = user?.name
     ? user.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
@@ -22,72 +45,163 @@ export function NavSidebar({ activeTab, onTabChange, mayLeave = () => true }: Pr
   const NAV = [
     { id: 'home',         label: t.nav_home,         icon: Home },
     { id: 'projects',     label: t.nav_projects,     icon: FolderOpen },
-    { id: 'optimization', label: t.nav_optimization,  icon: Cpu },
+    { id: 'optimization', label: t.nav_optimization, icon: Box },
   ];
 
+  const isPlanner = activeTab === 'optimization' && !!plannerSlot;
+
   return (
-    <aside className="w-14 xl:w-44 bg-slate-900 dark:bg-slate-950 border-r border-slate-800 flex flex-col flex-shrink-0">
-      {/* Logo */}
-      <button onClick={() => onTabChange('home')} aria-label={`NaStyk – ${t.nav_home}`} className="h-14 w-full text-left flex items-center gap-2.5 px-3 xl:px-4 border-b border-slate-800 flex-shrink-0 cursor-pointer hover:bg-slate-800/50 transition-colors">
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
-          <svg viewBox="0 0 24 24" className="w-4 h-4 text-white fill-current">
-            <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
-          </svg>
-        </div>
-        <div className="hidden xl:block">
-          <div className="text-sm font-bold text-slate-100 leading-tight">NaStyk</div>
-          <div className="text-[10px] text-slate-400 leading-tight">Cargo Planner</div>
-        </div>
+    <header className="h-[60px] w-full bg-panel border-b border-line/80 flex items-center px-3 sm:px-5 xl:px-6 gap-2 sm:gap-3 xl:gap-5 flex-shrink-0 z-30">
+      {/* Real NaStyk logo — always on a light/white surface, never on dark */}
+      <button
+        type="button"
+        onClick={() => onTabChange('home')}
+        aria-label={`NaStyk – ${t.nav_home}`}
+        className="flex items-center flex-shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent dark:bg-white dark:px-2 dark:py-1"
+      >
+        <img
+          src="/brand/nastyk-logo.webp"
+          alt="NaStyk"
+          className="h-7 sm:h-8 w-auto block select-none"
+        />
       </button>
 
-      {/* Nav */}
-      <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto">
-        {NAV.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => onTabChange(id)} title={label} aria-label={label} aria-current={activeTab === id ? 'page' : undefined}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-              activeTab === id
-                ? 'bg-blue-600/15 text-blue-400 font-medium'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-            }`}>
-            <Icon size={16} className="flex-shrink-0" />
-            <span className="truncate hidden xl:inline">{label}</span>
-          </button>
-        ))}
+      {/* Primary navigation — real tabs only: Start, Projekty, Planer */}
+      <nav
+        aria-label="NaStyk"
+        className={`${isPlanner ? 'hidden md:flex' : 'flex'} items-stretch h-full gap-0.5 sm:gap-1 xl:gap-2 flex-shrink-0`}
+      >
+        {NAV.map(({ id, label }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onTabChange(id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative px-2 xl:px-3 text-[14px] xl:text-[15px] font-medium flex items-center transition-colors whitespace-nowrap ${
+                active ? 'text-ink font-semibold' : 'text-muted hover:text-ink'
+              }`}
+            >
+              {label}
+              {active && <span className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-accent" />}
+            </button>
+          );
+        })}
       </nav>
 
-      {/* Bottom */}
-      <div className="px-2 pb-3 border-t border-slate-800 pt-3 space-y-0.5 flex-shrink-0">
-        {user?.role === 'admin' && (
-          <button onClick={() => { if (mayLeave()) navigate('/admin'); }} title={t.nav_admin} aria-label={t.nav_admin}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-amber-500 hover:bg-amber-500/10 transition-colors">
-            <Crown size={16} className="flex-shrink-0" />
-            <span className="truncate hidden xl:inline">{t.nav_admin}</span>
-          </button>
-        )}
-        <button onClick={() => onTabChange('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined} title={t.nav_settings} aria-label={t.nav_settings}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-            activeTab === 'settings'
-              ? 'bg-blue-600/15 text-blue-400 font-medium'
-              : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-          }`}>
-          <Settings size={16} className="flex-shrink-0" />
-          <span className="truncate hidden xl:inline">{t.nav_settings}</span>
-        </button>
-        <button onClick={() => { if (mayLeave()) void logout(); }} title={t.nav_logout} aria-label={t.nav_logout}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-colors">
-          <LogOut size={16} className="flex-shrink-0" />
-          <span className="truncate hidden xl:inline">{t.nav_logout}</span>
-        </button>
-        <div className="flex items-center gap-2.5 px-1.5 xl:px-3 py-2">
-          <div className="w-7 h-7 rounded-full bg-indigo-600/30 border border-indigo-500/30 flex items-center justify-center flex-shrink-0">
-            <span className="text-xs text-indigo-300 font-semibold">{initials}</span>
-          </div>
-          <div className="min-w-0 hidden xl:block">
-            <div className="text-xs text-slate-300 truncate font-medium">{user?.name ?? '—'}</div>
-            <div className="text-[10px] text-slate-400 truncate">{user?.email ?? ''}</div>
-          </div>
+      {/* Optional inline planner project bar (merges Header cleanly into the same 60px row) */}
+      {plannerSlot ? (
+        <div className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 md:pl-3 md:border-l md:border-line">
+          {plannerSlot}
         </div>
+      ) : (
+        <div className="flex-1 flex items-center justify-end">
+          {onNewProject && activeTab !== 'home' && (
+            <button
+              type="button"
+              onClick={onNewProject}
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-control bg-accent hover:bg-accent-hover text-white text-[13px] font-semibold transition-colors"
+            >
+              <Plus size={15} />
+              {t.dash_new_project}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Profile menu (Settings, Admin, Theme toggle, Logout + mobile nav fallback on planner) */}
+      <div className="relative flex-shrink-0" ref={menuRef}>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(o => !o)}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-label={t.profile_menu}
+          title={user?.name ?? t.profile_menu}
+          className="w-10 h-10 rounded-full bg-field hover:bg-accent-soft border border-line flex items-center justify-center text-[13px] font-bold text-ink transition-colors"
+        >
+          {initials}
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            className="absolute right-0 top-full mt-2 w-64 bg-panel rounded-panel shadow-float border border-line/70 py-2 z-50 animate-fade-in"
+          >
+            <div className="px-4 py-2.5 border-b border-line/70">
+              <div className="text-[14px] font-semibold text-ink truncate">{user?.name ?? '—'}</div>
+              {user?.email && <div className="text-[13px] text-muted truncate">{user.email}</div>}
+            </div>
+
+            {/* Compact nav inside menu for mobile planner */}
+            {isPlanner && (
+              <div className="md:hidden py-1.5 border-b border-line/70">
+                {NAV.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setMenuOpen(false); onTabChange(id); }}
+                    className={`w-full flex items-center gap-3 px-4 py-2 text-[14px] text-left transition-colors ${
+                      activeTab === id ? 'text-accent font-semibold bg-accent-soft/60' : 'text-ink hover:bg-field'
+                    }`}
+                  >
+                    <Icon size={16} />{label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="py-1.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); }}
+                className="w-full flex items-center gap-3 px-4 py-2 text-[14px] text-ink hover:bg-field transition-colors text-left"
+              >
+                {theme === 'dark' ? <Sun size={16} className="text-muted" /> : <Moon size={16} className="text-muted" />}
+                <span className="flex-1">{t.settings_theme}</span>
+                <span className="text-[13px] text-muted">{theme === 'dark' ? t.settings_dark : t.settings_light}</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); onTabChange('settings'); }}
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-2 text-[14px] transition-colors text-left ${
+                  activeTab === 'settings' ? 'text-accent font-semibold bg-accent-soft/60' : 'text-ink hover:bg-field'
+                }`}
+              >
+                <Settings size={16} className="text-muted" />{t.nav_settings}
+              </button>
+
+              {user?.role === 'admin' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setMenuOpen(false); if (mayLeave()) navigate('/admin'); }}
+                  className="w-full flex items-center gap-3 px-4 py-2 text-[14px] text-ink hover:bg-field transition-colors text-left"
+                >
+                  <Crown size={16} className="text-accent" />{t.nav_admin}
+                </button>
+              )}
+            </div>
+
+            <div className="pt-1.5 border-t border-line/70">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); if (mayLeave()) void logout(); }}
+                className="w-full flex items-center gap-3 px-4 py-2 text-[14px] text-danger hover:bg-danger-soft transition-colors text-left font-medium"
+              >
+                <LogOut size={16} />{t.nav_logout}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-    </aside>
+    </header>
   );
 }

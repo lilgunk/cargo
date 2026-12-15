@@ -14,8 +14,8 @@ vi.mock('../lib/supabase', () => {
   const own = () => db.rows.filter(r => r.user_id === db.uid).sort((a, b) => b.saved_at.localeCompare(a.saved_at));
   // list(): the JSON-path columns of the real query, computed from the stored project
   const summary = (r: Row) => {
-    const d = r.data as { vehicle: { name: string }; cargoItems: unknown[]; plan: { unplaced: unknown[] } | null };
-    return { id: r.id, name: r.name, saved_at: r.saved_at, vehicle: d.vehicle.name, cargo: d.cargoItems, plan: d.plan?.unplaced ?? null };
+    const d = r.data as { vehicle: { name: string }; cargoItems: unknown[]; plan: { unplaced: unknown[] } | null; summary?: unknown };
+    return { id: r.id, name: r.name, saved_at: r.saved_at, vehicle: d.vehicle.name, cargo: d.cargoItems, plan: d.plan?.unplaced ?? null, summary: d.summary ?? null };
   };
   return {
     supabase: {
@@ -97,6 +97,7 @@ describe('projectService', () => {
     const list = await projectService.list();
     expect(list.map(p => [p.name, p.planned])).toEqual([['Bez planu', false], ['Z planem', true]]);
     expect(list[0]).toMatchObject({ vehicleName: s.vehicle.name, units: 14 });
+    expect(list[1].summary).toMatchObject({ placedCount: s.placed.length, unplacedCount: s.unplaced.length });
     expect((await projectService.get('p1'))?.plan?.placed.length).toBe(s.placed.length);
     expect(await projectService.get('p9')).toBeUndefined();
 

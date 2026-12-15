@@ -340,10 +340,18 @@ function disposeTree(o: THREE.Object3D) {
 
 // ── viewer ───────────────────────────────────────────────────────────────────
 
+export interface ViewInsets {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export interface VanViewer {
   setScene(vehicle: Vehicle, theme: ThemeName, labels: DimLabels): void;
   setCargo(units: PlacedUnit[], highlightIndex: number | null): void;
   setView(view: ViewName): void;
+  setInsets(insets: ViewInsets): void;
   setBodyVisible(visible: boolean): void;
   setDimsVisible(visible: boolean): void;
   resetView(): void;
@@ -385,16 +393,29 @@ export function createVanViewer(container: HTMLElement): VanViewer {
   let highlight: number | null = null;
   let view: ViewName = 'persp';
   let bodyVisible = true, dimsVisible = false;
+  let insets: ViewInsets = { left: 0, right: 0, top: 0, bottom: 0 };
+  let userMoved = false;
   let anim = null as { to: THREE.Vector3 } | null;
   const target = new THREE.Vector3(0, 1.1, 0);
 
   function viewPos(name: ViewName): THREE.Vector3 {
-    // distance scaled to the vehicle, so every van fills the view the same way
-    const d = 9.2 * Math.max(0.8, (layout?.LEN ?? 6) / 5.9);
+    // distance scaled to the vehicle and safe viewport box, so the whole van is always visible
+    const baseD = 9.2 * Math.max(0.8, (layout?.LEN ?? 6) / 5.9);
+    const w = container.clientWidth || 600, h = container.clientHeight || 400;
+    const safeW = Math.max(220, w - insets.left - insets.right);
+    const safeH = Math.max(180, h - insets.top - insets.bottom);
+    const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+    const len = layout?.LEN ?? 6;
+    const spanH = name === 'rear' ? 2.5 : name === 'persp' ? len * 0.62 : len * 0.7;
+    const spanV = name === 'top' ? len * 0.36 : 2.15;
+    const distMul = name === 'persp' ? 0.94 : name === 'rear' ? 0.75 : 1.05;
+    const fitW = spanH / (tanHalf * (safeW / h) * distMul);
+    const fitH = spanV / (tanHalf * (safeH / h) * distMul);
+    const d = Math.max(baseD, fitW, fitH);
     switch (name) {
       case 'side': return V(0, 1.2, d * 1.05);           // from the right (sliding-door) side
       case 'rear': return V(-d * 0.75, 1.6, 0.001);      // from behind the rear doors
-      case 'top': return V(0, d * 1.15, 0.001);
+      case 'top': return V(0, d * 1.15, d * 0.02);       // a hair off vertical, so the van settles level on screen
       default: return V(-d * 0.6, d * 0.42, d * 0.6);    // rear-right three-quarter view, looking in
     }
   }
@@ -411,7 +432,20 @@ export function createVanViewer(container: HTMLElement): VanViewer {
     const w = container.clientWidth || 600, h = container.clientHeight || 400;
     renderer.setSize(w, h);
     camera.aspect = w / h;
+    if (insets.left || insets.right || insets.top || insets.bottom) {
+      camera.setViewOffset(w, h, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, w, h);
+    } else {
+      camera.clearViewOffset();
+    }
     camera.updateProjectionMatrix();
+    if (vehicle && !userMoved) {
+      const pos = viewPos(view);
+      if (anim) anim = { to: pos };
+      else {
+        camera.position.copy(pos);
+        controls.target.copy(target);
+      }
+    }
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -422,13 +456,13 @@ export function createVanViewer(container: HTMLElement): VanViewer {
     if (anim) {
       camera.position.lerp(anim.to, 0.12);
       controls.target.lerp(target, 0.12);
-      if (camera.position.distanceTo(anim.to) < 0.01) anim = null;
+      if (camera.position.distanceTo(anim.to) < 0.01) { camera.position.copy(anim.to); anim = null; }
     }
     controls.update();
     renderer.render(scene, camera);
     raf = requestAnimationFrame(loop);
   })();
-  controls.addEventListener('start', () => { anim = null; });
+  controls.addEventListener('start', () => { anim = null; userMoved = true; });
 
   const api: VanViewer = {
     setScene(v, theme, labels) {
@@ -449,10 +483,15 @@ export function createVanViewer(container: HTMLElement): VanViewer {
       if (first) { camera.position.copy(viewPos(view)); controls.target.copy(target); }
     },
     setCargo(next, hl) { units = next; highlight = hl; rebuildCargo(); },
-    setView(name) { view = name; anim = { to: viewPos(name) }; },
+    setView(name) { view = name; userMoved = false; anim = { to: viewPos(name) }; },
+    setInsets(next) {
+      insets = next;
+      if (!userMoved) anim = null;
+      resize();
+    },
     setBodyVisible(b) { bodyVisible = b; if (parts) parts.body.visible = b; },
     setDimsVisible(b) { dimsVisible = b; if (parts) parts.dims.visible = b; },
-    resetView() { anim = { to: viewPos(view) }; },
+    resetView() { userMoved = false; anim = { to: viewPos(view) }; },
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();

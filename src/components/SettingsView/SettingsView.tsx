@@ -1,108 +1,92 @@
-import { Check, Globe, Moon, Sun } from 'lucide-react';
+import { Check, Moon, Sun } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
 import type { Theme } from '../../contexts/SettingsContext';
 import type { Lang } from '../../i18n/translations';
 
+const LANGS: { id: Lang; native: string }[] = [
+  { id: 'pl', native: 'Polski' },
+  { id: 'ru', native: 'Русский' },
+  { id: 'en', native: 'English' },
+];
+
+/** Miniature of the planner in the given theme: top bar, two panels, the van between them. */
+function ThemePreview({ dark }: { dark: boolean }) {
+  const [page, panel, line] = dark ? ['#070D22', '#18234A', '#A3B0D6'] : ['#E6EEFF', '#FFFFFF', '#000D38'];
+  const accent = dark ? '#4C86FF' : '#0052FF';
+  return (
+    <svg viewBox="0 0 240 104" className="w-full h-auto block rounded-lg" aria-hidden="true">
+      <rect width="240" height="104" fill={page} />
+      <rect width="240" height="14" fill={panel} />
+      <rect x="8" y="22" width="54" height="74" rx="5" fill={panel} />
+      <rect x="184" y="22" width="48" height="74" rx="5" fill={panel} />
+      <rect x="14" y="82" width="42" height="9" rx="3" fill={accent} />
+      <path d="M78 78V46h66l14 14v18z" fill="none" stroke={line} strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="82" y="62" width="20" height="14" fill="#34D399" />
+      <rect x="103" y="56" width="18" height="20" fill="#818CF8" />
+      <rect x="122" y="64" width="14" height="12" fill="#FBBF24" />
+      <circle cx="94" cy="79" r="5" fill={line} />
+      <circle cx="144" cy="79" r="5" fill={line} />
+    </svg>
+  );
+}
+
+const option = (active: boolean) =>
+  `rounded-control border-2 text-left transition-colors ${active ? 'border-accent bg-accent-soft' : 'border-transparent bg-field hover:border-line'}`;
+
+function Tick() {
+  return (
+    <span className="w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
+      <Check size={12} className="text-white" />
+    </span>
+  );
+}
+
 export function SettingsView() {
   const { lang, setLang, theme, setTheme, t } = useSettings();
 
-  const LANGS: { id: Lang; native: string }[] = [
-    { id: 'ru', native: 'Русский' },
-    { id: 'pl', native: 'Polski' },
-    { id: 'en', native: 'English' },
-  ];
-
-  const THEMES: { id: Theme; icon: typeof Sun; label: string; desc: string; preview: string }[] = [
-    { id: 'light', icon: Sun,  label: t.settings_light, desc: t.settings_light_desc,
-      preview: 'bg-white border-gray-200' },
-    { id: 'dark',  icon: Moon, label: t.settings_dark,  desc: t.settings_dark_desc,
-      preview: 'bg-slate-800 border-slate-600' },
+  const themes: { id: Theme; icon: typeof Sun; label: string; desc: string }[] = [
+    { id: 'light', icon: Sun, label: t.settings_light, desc: t.settings_light_desc },
+    { id: 'dark', icon: Moon, label: t.settings_dark, desc: t.settings_dark_desc },
   ];
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-      <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 flex items-center px-4 sm:px-8 flex-shrink-0">
+    <main className="flex-1 overflow-y-auto min-w-0 bg-page">
+      <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <div>
-          <h1 className="font-bold text-gray-900 dark:text-gray-100">{t.settings_title}</h1>
-          <p className="text-xs text-gray-500 dark:text-slate-400">{t.settings_saved}</p>
+          <h1 className="text-[24px] font-bold text-ink">{t.settings_title}</h1>
+          <p className="text-[15px] text-muted mt-1">{t.settings_saved}</p>
         </div>
-      </header>
 
-      <main className="flex-1 overflow-y-auto p-4 sm:p-8 max-w-2xl">
-        {/* Language */}
-        <section className="mb-10">
-          <div className="flex items-center gap-2 mb-4">
-            <Globe size={16} className="text-blue-500" />
-            <h2 className="font-semibold text-gray-900 dark:text-gray-100">{t.settings_lang}</h2>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
+        <section className="ns-panel p-5 sm:p-6">
+          <h2 className="text-[18px] font-bold text-ink mb-4">{t.settings_lang}</h2>
+          <div className="grid sm:grid-cols-3 gap-3">
             {LANGS.map(l => (
-              <button key={l.id} onClick={() => setLang(l.id)} aria-pressed={lang === l.id} lang={l.id}
-                className={`flex flex-col items-center gap-3 p-3 sm:p-5 rounded-2xl border-2 transition-all ${
-                  lang === l.id
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                    : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700'
-                }`}>
-                <div className="text-center min-w-0">
-                  <div aria-hidden="true" className="text-lg font-bold text-gray-500 dark:text-slate-400">{l.id.toUpperCase()}</div>
-                  <div className={`text-sm font-semibold ${lang === l.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
-                    {l.native}
-                  </div>
-                </div>
-                {lang === l.id && (
-                  <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-                    <Check size={11} className="text-white" />
-                  </div>
-                )}
+              <button key={l.id} type="button" onClick={() => setLang(l.id)} aria-pressed={lang === l.id} lang={l.id}
+                className={`${option(lang === l.id)} h-14 px-4 flex items-center justify-between gap-2 text-[15px] font-semibold text-ink`}>
+                {l.native}
+                {lang === l.id && <Tick />}
               </button>
             ))}
           </div>
         </section>
 
-        {/* Theme */}
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <Sun size={16} className="text-blue-500" />
-            <h2 className="font-semibold text-gray-900 dark:text-gray-100">{t.settings_theme}</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {THEMES.map(th => {
-              const Icon = th.icon;
-              return (
-                <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
-                  className={`flex flex-col gap-3 p-3 sm:p-5 rounded-2xl border-2 transition-all text-left ${
-                    theme === th.id
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                      : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500 bg-white dark:bg-slate-800'
-                  }`}>
-                  {/* Mini preview */}
-                  <div className={`w-full h-16 rounded-xl border ${th.preview} overflow-hidden flex`}>
-                    <div className={`w-8 h-full ${th.id === 'dark' ? 'bg-slate-950' : 'bg-slate-800'}`} />
-                    <div className="flex-1 p-2 flex flex-col gap-1.5">
-                      <div className={`h-2 w-16 rounded ${th.id === 'dark' ? 'bg-slate-600' : 'bg-gray-200'}`} />
-                      <div className={`h-2 w-10 rounded ${th.id === 'dark' ? 'bg-slate-700' : 'bg-gray-100'}`} />
-                      <div className={`h-5 w-full rounded-lg mt-auto ${th.id === 'dark' ? 'bg-blue-600/40' : 'bg-blue-100'}`} />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className={`text-sm font-semibold ${theme === th.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
-                        <Icon size={14} className="inline mr-1.5 mb-0.5" />{th.label}
-                      </div>
-                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{th.desc}</div>
-                    </div>
-                    {theme === th.id && (
-                      <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0">
-                        <Check size={11} className="text-white" />
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+        <section className="ns-panel p-5 sm:p-6">
+          <h2 className="text-[18px] font-bold text-ink mb-4">{t.settings_theme}</h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {themes.map(({ id, icon: Icon, label, desc }) => (
+              <button key={id} type="button" onClick={() => setTheme(id)} aria-pressed={theme === id} className={`${option(theme === id)} p-3`}>
+                <ThemePreview dark={id === 'dark'} />
+                <span className="flex items-center gap-2 mt-3 px-1">
+                  <Icon size={17} className="text-muted flex-shrink-0" />
+                  <span className="flex-1 text-[15px] font-semibold text-ink">{label}</span>
+                  {theme === id && <Tick />}
+                </span>
+                <span className="block px-1 mt-1 text-[13px] text-muted">{desc}</span>
+              </button>
+            ))}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

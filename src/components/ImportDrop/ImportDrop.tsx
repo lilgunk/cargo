@@ -23,20 +23,35 @@ export function ImportDrop({ onImport }: { onImport: (text: string) => boolean }
 
   return (
     <div>
-      <div onClick={() => input.current?.click()}
-        onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
-        className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer ${
-          over ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-slate-600 hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-blue-900/10'
-        }`}>
-        <div className="w-10 h-10 bg-gray-100 dark:bg-slate-700 rounded-xl flex items-center justify-center mx-auto mb-3">
-          <FileUp size={20} className="text-gray-500 dark:text-slate-400" />
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => input.current?.click()}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}
+        onDragOver={e => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+        className={`border-2 border-dashed rounded-control p-6 text-center transition-colors cursor-pointer ${
+          over
+            ? 'border-accent bg-accent-soft/60'
+            : 'border-line bg-field/50 hover:border-accent/60 hover:bg-accent-soft/30'
+        }`}
+      >
+        <div className="w-11 h-11 bg-panel rounded-control shadow-panel flex items-center justify-center mx-auto mb-3 text-accent">
+          <FileUp size={20} />
         </div>
-        <p className="text-sm text-gray-500 dark:text-slate-400">{t.dash_drag}</p>
-        <p className="text-xs text-blue-600 font-medium mt-1">{t.dash_or_file}</p>
-        <input ref={input} type="file" accept=".json,application/json" className="hidden" aria-label={t.projects_import}
-          onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }} />
+        <p className="text-[14px] text-ink font-medium">{t.dash_drag}</p>
+        <p className="text-[13px] text-accent font-semibold mt-1">{t.dash_or_file}</p>
+        <input
+          ref={input}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label={t.projects_import}
+          onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }}
+        />
       </div>
-      {error && <p className="mt-2 text-xs text-red-500" role="alert">{t.import_error}</p>}
+      {error && <p className="mt-2.5 text-[13px] font-medium text-danger" role="alert">{t.import_error}</p>}
     </div>
   );
 }

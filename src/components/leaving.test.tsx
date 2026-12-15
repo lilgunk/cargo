@@ -20,16 +20,20 @@ describe('leaving with unsaved changes', () => {
 
   it('stays when the user does not want to lose the project', () => {
     open(() => false);
-    fireEvent.click(screen.getByRole('button', { name: 'Wyloguj' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Admin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu profilu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Wyloguj' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu profilu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Admin' }));
     expect(logout).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it('signs out and opens the admin panel otherwise', () => {
     open(() => true);
-    fireEvent.click(screen.getByRole('button', { name: 'Wyloguj' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Admin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu profilu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Wyloguj' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu profilu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Admin' }));
     expect(logout).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith('/admin');
   });

@@ -21,6 +21,9 @@ function Planner() {
 
 const setup = () => render(<SettingsProvider><Planner /></SettingsProvider>); // default language: Polish
 
+/** The add form opens in the left panel in place of the cargo list. */
+const openForm = () => fireEvent.click(screen.getAllByRole('button', { name: 'Dodaj ładunek' })[0]);
+
 afterEach(cleanup);
 
 async function compute() {
@@ -62,6 +65,7 @@ describe('planner panels', () => {
 
   it('adds a named item with constraints and explains why it does not fit', async () => {
     setup();
+    openForm();
     fireEvent.change(screen.getByPlaceholderText('Np. Lodówka'), { target: { value: 'Szafa' } });
     const [length, width, height, weight] = screen.getAllByRole('spinbutton');
     fireEvent.change(length, { target: { value: '600' } });
@@ -76,12 +80,13 @@ describe('planner panels', () => {
 
     await compute();
     // 1700 mm wide, no rotation: wider than the 1540 mm rear door of the Sprinter L3H2
-    expect(screen.getByText(/Nie zmieszczono \(1\)/)).toBeTruthy();
+    expect(screen.getAllByText(/Nie zmieszczono \(1\)/)).toHaveLength(2); // result panel + dialog
     expect(screen.getByText('Nie przechodzi przez tylne drzwi')).toBeTruthy();
   });
 
   it('rejects an item that never fits and non-positive numbers', () => {
     setup();
+    openForm();
     const [length] = screen.getAllByRole('spinbutton');
     fireEvent.change(length, { target: { value: '9000' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Dodaj ładunek' }).at(-1)!);
@@ -93,6 +98,7 @@ describe('planner panels', () => {
 
   it('refuses more units than one plan can handle', () => {
     setup();
+    openForm();
     const inputs = screen.getAllByRole('spinbutton');
     fireEvent.change(inputs[0], { target: { value: '60' } });
     fireEvent.change(screen.getByLabelText('Ilość'), { target: { value: '11000' } });
@@ -119,6 +125,7 @@ describe('step-by-step preview', () => {
 describe('pallet tab', () => {
   it('adds a EUR pallet that is floor-only and not stackable by default', () => {
     setup();
+    openForm();
     fireEvent.click(screen.getByRole('button', { name: 'Paleta' }));
     const [height, weight] = screen.getAllByRole('spinbutton');
     fireEvent.change(height, { target: { value: '1200' } });
@@ -131,24 +138,27 @@ describe('pallet tab', () => {
 });
 
 describe('cargo list', () => {
-  const add = () => fireEvent.click(screen.getByRole('button', { name: 'Dodaj ładunek' }));
+  const submit = () => fireEvent.click(screen.getAllByRole('button', { name: 'Dodaj ładunek' }).at(-1)!);
+  const add = () => { openForm(); submit(); };
   const renderEmpty = () => render(<SettingsProvider><EmptyPlanner /></SettingsProvider>);
 
   it('merges identical cargo into one row instead of flooding the list', () => {
     renderEmpty();
     for (let i = 0; i < 30; i++) add();
     expect(screen.getAllByText(/^Ładunek \d+$/)).toHaveLength(1);
-    expect(screen.getByText('30 szt.')).toBeTruthy();
+    expect(screen.getAllByText('30 szt.')).toHaveLength(2); // the row and the total
+    openForm();
     fireEvent.change(screen.getByLabelText('Przystanek'), { target: { value: '2' } }); // another stop → another row
-    add();
+    submit();
     expect(screen.getAllByText(/^Ładunek \d+$/)).toHaveLength(2);
   });
 
   it('edits an item in the form and changes its quantity on the list', () => {
     renderEmpty();
     add();
+    fireEvent.click(screen.getByText('Ładunek 1')); // the selected row shows its actions
     fireEvent.click(screen.getByRole('button', { name: 'Zwiększ ilość: Ładunek 1' }));
-    expect(screen.getByText('2 szt.')).toBeTruthy();
+    expect(screen.getAllByText('2 szt.').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Edytuj: Ładunek 1' }));
     fireEvent.change(screen.getByLabelText('Długość (mm)'), { target: { value: '750' } });
     fireEvent.change(screen.getByPlaceholderText('Np. Lodówka'), { target: { value: 'Regał' } });
@@ -162,6 +172,21 @@ describe('cargo list', () => {
     setup();
     await compute();
     expect(screen.getByText('8/8')).toBeTruthy();
+  });
+
+  it('keeps the form open, focuses the name field, and confirms on "Dodaj i następny"', () => {
+    renderEmpty();
+    openForm();
+    const nameInput = () => screen.getByPlaceholderText('Np. Lodówka') as HTMLInputElement;
+    fireEvent.change(nameInput(), { target: { value: 'Karton 1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj i następny' }));
+    expect(screen.getByRole('status').textContent).toContain('Karton 1');
+    expect(document.activeElement).toBe(nameInput());
+    expect(nameInput().value).toBe('');
+    fireEvent.change(nameInput(), { target: { value: 'Karton 2' } });
+    submit();
+    expect(screen.getByText('Karton 1')).toBeTruthy();
+    expect(screen.getByText('Karton 2')).toBeTruthy();
   });
 });
 
