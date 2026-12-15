@@ -1,7 +1,9 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { RotateCcw, Maximize2, Eye, EyeOff, Ruler } from 'lucide-react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { ChevronDown, RotateCcw, Maximize2, Eye, EyeOff, Ruler, Zap } from 'lucide-react';
 import type { CargoStore } from '../../hooks/useCargoStore';
 import type { PlacedUnit, Vehicle } from '../../types';
+import { MAX_UNITS } from '../../algorithm/packCargo';
+import { CargoLegend } from '../CargoLegend/CargoLegend';
 import { StepBar } from '../StepBar/StepBar';
 import { useSettings } from '../../contexts/SettingsContext';
 // three.js is loaded only when the planner is opened (keeps the login page light)
@@ -12,6 +14,7 @@ const WOOD = '#c9a067';
 const PALLET_BASE = 144; // mm
 
 const HIGHLIGHT = '#2563eb';
+const DIMMED = '#cbd5e1'; // everything else while one cargo item is highlighted
 
 // ─── SVG constants ────────────────────────────────────────────────────────────
 // 3D side-view canvas
@@ -639,17 +642,21 @@ type Tab2D = 'top' | 'side' | 'rear';
 type MainView = ViewName | 'photo';
 
 export function ContainerView({ store }: { store: CargoStore }) {
-  const { vehicle, cargoItems, step } = store;
+  const { vehicle, cargoItems, step, selectedId } = store;
+  const allPlaced = store.plan?.placed;
   const { t } = useSettings();
   const [tab2d, setTab2d] = useState<Tab2D>('top');
   const [view, setView] = useState<MainView>('persp');
   const [bodyVisible, setBodyVisible] = useState(true);
   const [dimsVisible, setDimsVisible] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  const [open2d, setOpen2d] = useState(() => window.innerHeight >= 820); // small screens: room for 3D first
   const frame = useRef<HTMLDivElement>(null);
 
   // Step-by-step preview: units loaded so far; the current one is highlighted.
-  const loaded = store.placed.slice(0, step);
+  // A cargo item picked on the list keeps its colour, the rest is greyed out.
+  const loaded = useMemo(() => (allPlaced ?? []).slice(0, step)
+    .map(u => (selectedId && u.cargoId !== selectedId ? { ...u, color: DIMMED } : u)), [allPlaced, step, selectedId]);
   const highlightIndex = step > 0 && step < store.placed.length ? step - 1 : null;
   const placed = loaded.map((u, i) => (i === highlightIndex ? { ...u, color: HIGHLIGHT } : u));
 
@@ -673,7 +680,7 @@ export function ContainerView({ store }: { store: CargoStore }) {
   const is3d = view !== 'photo';
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 flex flex-col overflow-hidden min-w-0">
+    <div className="order-first lg:order-none flex-shrink-0 lg:flex-shrink h-[75vh] lg:h-auto lg:flex-1 bg-white dark:bg-slate-900 flex flex-col overflow-hidden min-w-0">
       {/* Header */}
       <div className="h-11 border-b border-gray-200 dark:border-slate-700 flex items-center px-4 gap-3 flex-shrink-0">
         <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.view_title}</span>
@@ -705,7 +712,7 @@ export function ContainerView({ store }: { store: CargoStore }) {
       </div>
 
       {/* 3D / photo view */}
-      <div ref={frame} className="flex-1 flex items-center justify-center px-4 pt-3 pb-2 overflow-hidden min-h-0 bg-white dark:bg-slate-900">
+      <div ref={frame} className="relative flex-1 flex items-center justify-center px-4 pt-3 pb-2 overflow-hidden min-h-0 bg-white dark:bg-slate-900">
         {is3d ? (
           <Suspense fallback={<div className="w-full h-full rounded-lg bg-slate-50 dark:bg-slate-800 animate-pulse" />}>
             <Van3DView vehicle={vehicle} placed={loaded} highlightIndex={highlightIndex} view={view}
@@ -715,66 +722,55 @@ export function ContainerView({ store }: { store: CargoStore }) {
         ) : (
           <PhotoCargoView placed={placed} vehicle={vehicle} />
         )}
+        {!store.plan && (
+          <div className="absolute inset-x-0 bottom-6 flex justify-center px-6 pointer-events-none">
+            <div className="pointer-events-auto flex items-center gap-4 max-w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-600 bg-white/95 dark:bg-slate-800/95 shadow-lg">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  {cargoItems.length === 0 ? t.view_empty_title : t.view_ready_title.replace('{n}', String(store.totalItems))}
+                </div>
+                <div className="text-xs text-gray-600 dark:text-slate-300">{cargoItems.length === 0 ? t.view_empty_sub : t.view_ready_sub}</div>
+              </div>
+              {cargoItems.length > 0 && (
+                <button onClick={() => void store.optimize()} disabled={store.optimizing || store.totalItems > MAX_UNITS}
+                  className="flex items-center gap-1.5 flex-shrink-0 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors">
+                  <Zap size={13} />{store.optimizing ? t.right_optimizing : t.right_optimize}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <StepBar store={store} />
 
-      {/* Legend */}
-      <div className="flex items-center justify-center gap-x-4 gap-y-1 pb-2 flex-wrap px-4">
-        {cargoItems.map(({ id, color, name }) => (
-          <div key={id} className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ backgroundColor: color }} />
-            <span className="text-[11px] text-gray-600 dark:text-slate-300">{name}</span>
-          </div>
-        ))}
-        {highlightIndex !== null && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0 ring-2 ring-blue-500/40" style={{ backgroundColor: HIGHLIGHT }} />
-            <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.step_highlight}</span>
-          </div>
-        )}
-        {hasPallets && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-1.5 rounded-sm flex-shrink-0" style={{ backgroundColor: WOOD }} />
-            <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.legend_pallet}</span>
-          </div>
-        )}
-        {hasNoStack && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0 border-2 border-red-500" />
-            <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.left_not_stackable_tag}</span>
-          </div>
-        )}
-        {hasArches && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0 bg-amber-400/50 border border-amber-500" />
-            <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.legend_arches}</span>
-          </div>
-        )}
-      </div>
+      <CargoLegend store={store} current={highlightIndex !== null} pallets={hasPallets} noStack={hasNoStack} arches={hasArches} />
 
       {/* 2D projections */}
-      <div className="border-t border-gray-200 dark:border-slate-700 flex-shrink-0 px-4 pt-3 pb-4">
-        <div className="flex items-center gap-4 mb-2">
-          <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.view_2d_title}</div>
-          <div className="flex border-b border-gray-200 dark:border-slate-700">
-            {projViews.map(({ id, label }) => (
-              <button key={id} onClick={() => setTab2d(id)}
-                className={`pb-1.5 mr-4 text-xs transition-colors border-b-2 -mb-px ${
-                  tab2d === id
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-medium'
-                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                }`}>
-                {label}
-              </button>
-            ))}
+      <div className="border-t border-gray-200 dark:border-slate-700 flex-shrink-0 px-4 py-2">
+        <div className="flex items-center gap-4">
+          <button onClick={() => setOpen2d(o => !o)} aria-expanded={open2d} title={open2d ? t.view_2d_hide : t.view_2d_show}
+            className="flex items-center gap-1.5 py-1 text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <ChevronDown size={14} className={`text-gray-500 transition-transform ${open2d ? '' : '-rotate-90'}`} />{t.view_2d_title}
+          </button>
+          {open2d && projViews.map(({ id, label }) => (
+            <button key={id} onClick={() => setTab2d(id)} aria-pressed={tab2d === id}
+              className={`py-1 text-xs border-b-2 transition-colors ${
+                tab2d === id
+                  ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-medium'
+                  : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-gray-200'
+              }`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {open2d && (
+          <div className="h-36 mt-2 mb-1">
+            {tab2d === 'top'  && <TopViewSVG  placed={placed} vehicle={vehicle} />}
+            {tab2d === 'side' && <SideViewSVG placed={placed} vehicle={vehicle} />}
+            {tab2d === 'rear' && <RearViewSVG placed={placed} vehicle={vehicle} />}
           </div>
-        </div>
-        <div className="h-36">
-          {tab2d === 'top'  && <TopViewSVG  placed={placed} vehicle={vehicle} />}
-          {tab2d === 'side' && <SideViewSVG placed={placed} vehicle={vehicle} />}
-          {tab2d === 'rear' && <RearViewSVG placed={placed} vehicle={vehicle} />}
-        </div>
+        )}
       </div>
     </div>
   );

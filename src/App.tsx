@@ -8,15 +8,17 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import { useCargoStore } from './hooks/useCargoStore';
 import { NavSidebar } from './components/NavSidebar/NavSidebar';
 import { Header } from './components/Header/Header';
-import { LeftPanel } from './components/LeftPanel/LeftPanel';
-import { ContainerView } from './components/ContainerView/ContainerView';
-import { RightPanel } from './components/RightPanel/RightPanel';
+import { PlannerLayout } from './components/PlannerLayout/PlannerLayout';
 import { DashboardHome, ProjectsView } from './components/Dashboard/Dashboard';
 import type { ProjectsState } from './components/Dashboard/Dashboard';
 import { SettingsView } from './components/SettingsView/SettingsView';
 import { buildProject, download, parseProject, planToCsv, projectService, slugify } from './services/projectService';
 import type { ProjectSummary, SavedProject } from './services/projectService';
-import type { VehicleId } from './types';
+import type { CargoItem, VehicleId } from './types';
+
+/** What "saved" means: name, vehicle, cargo and whether a plan exists. */
+const signature = (name: string, vehicleId: string, cargo: CargoItem[], planned: number | null) =>
+  JSON.stringify([name, vehicleId, cargo, planned]);
 
 function CargoApp() {
   const store = useCargoStore();
@@ -25,6 +27,7 @@ function CargoApp() {
   const [projectName, setProjectName] = useState('');
   const [projectId, setProjectId] = useState<string>(() => crypto.randomUUID());
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [savedSig, setSavedSig] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [projects, setProjects] = useState<ProjectsState>({ list: [], loaded: false, failed: false });
   const [reload, setReload] = useState(0);
@@ -36,8 +39,21 @@ function CargoApp() {
     setProjectName(p.name);
     setProjectId(saved ? p.id : crypto.randomUUID()); // an imported file becomes a new project
     setLastSaved(saved ? new Date(p.savedAt) : null);
+    setSavedSig(saved ? signature(p.name, p.vehicle.id, p.cargoItems, p.plan?.placed.length ?? null) : null);
     setSaveState('idle');
   }
+
+  const name = projectName || t.modal_title;
+  const currentSig = signature(name, store.vehicleId, store.cargoItems, store.plan?.placed.length ?? null);
+  const dirty = currentSig !== savedSig && (store.cargoItems.length > 0 || savedSig !== null);
+  const mayLeave = () => !dirty || confirm(t.unsaved_confirm);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   // The user's projects; the newest one is opened once, on start.
   const [restored, setRestored] = useState(false);
@@ -66,6 +82,7 @@ function CargoApp() {
 
   async function handleOpen(id: string) {
     if (id === projectId) { setActiveTab('optimization'); return; }
+    if (!mayLeave()) return;
     try {
       const p = await projectService.get(id);
       if (!p) return;
@@ -80,7 +97,7 @@ function CargoApp() {
     if (!confirm(t.projects_confirm_delete.replace('{name}', p.name))) return;
     try {
       await projectService.remove(p.id);
-      if (p.id === projectId) setLastSaved(null); // the open project is now unsaved
+      if (p.id === projectId) { setLastSaved(null); setSavedSig(null); } // the open project is now unsaved
       refreshProjects();
     } catch {
       setProjects(s => ({ ...s, failed: true }));
@@ -89,7 +106,9 @@ function CargoApp() {
 
   function handleImport(text: string): boolean {
     try {
-      openProject(parseProject(text), false);
+      const p = parseProject(text);
+      if (!mayLeave()) return true; // a valid file, the user decided to stay
+      openProject(p, false);
       setActiveTab('optimization');
       return true;
     } catch {
@@ -98,14 +117,15 @@ function CargoApp() {
   }
 
   function handleNewProject(name: string, vehicleId: VehicleId) {
+    if (!mayLeave()) return;
     store.clearAll(vehicleId);
     setProjectName(name);
     setProjectId(crypto.randomUUID());
     setLastSaved(null);
+    setSavedSig(null);
+    setSaveState('idle');
     setActiveTab('optimization');
   }
-
-  const name = projectName || t.modal_title;
 
   async function handleSave() {
     const now = new Date();
@@ -113,6 +133,8 @@ function CargoApp() {
     try {
       await projectService.save(buildProject(projectId, name, store.vehicle, store.cargoItems, store.plan, now));
       setLastSaved(now);
+      setSavedSig(currentSig);
+      setProjectName(name);
       setSaveState('idle');
       refreshProjects();
     } catch {
@@ -129,6 +151,16 @@ function CargoApp() {
     if (store.plan) download(`${slugify(name)}-plan.csv`, planToCsv(store.plan), 'text/csv;charset=utf-8');
   }
 
+  // Ctrl/Cmd + S saves the project while the planner is open
+  useEffect(() => {
+    if (activeTab !== 'optimization') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (saveState !== 'saving') void handleSave(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   return (
     <div className="h-screen flex bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 overflow-hidden">
       <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} />
@@ -140,16 +172,13 @@ function CargoApp() {
             <ProjectsView projects={projects} currentId={projectId} onOpen={handleOpen} onDelete={handleDelete} onImport={handleImport} />
           ) : activeTab === 'optimization' ? (
             <>
-              <Header projectName={name} lastSaved={lastSaved} saveState={saveState} canExportPlan={!!store.plan}
+              <Header projectName={name} onRename={setProjectName} dirty={dirty} lastSaved={lastSaved} saveState={saveState} canExportPlan={!!store.plan}
                 onSave={handleSave} onExportJson={handleExportJson} onExportCsv={handleExportCsv} />
-              <div className="flex-1 flex overflow-hidden min-w-0">
-                <LeftPanel store={store} />
-                <ContainerView store={store} />
-                <RightPanel store={store} projectName={name} />
-              </div>
+              <PlannerLayout store={store} projectName={name} />
             </>
           ) : (
-            <DashboardHome store={store} projects={projects} currentId={projectId} onNewProject={handleNewProject}
+            <DashboardHome store={store} projects={projects} currentId={projectId} projectName={name} dirty={dirty}
+              onContinue={() => setActiveTab('optimization')} onNewProject={handleNewProject}
               onOpen={handleOpen} onShowAll={() => setActiveTab('projects')} onImport={handleImport} />
           )}
         </div>

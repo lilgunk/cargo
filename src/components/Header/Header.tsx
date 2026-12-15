@@ -4,6 +4,9 @@ import { useSettings } from '../../contexts/SettingsContext';
 
 interface HeaderProps {
   projectName: string;
+  onRename: (name: string) => void;
+  /** changed since the last save */
+  dirty: boolean;
   lastSaved: Date | null;
   saveState: 'idle' | 'saving' | 'error';
   canExportPlan: boolean;
@@ -12,7 +15,7 @@ interface HeaderProps {
   onExportCsv: () => void;
 }
 
-export function Header({ projectName, lastSaved, saveState, canExportPlan, onSave, onExportJson, onExportCsv }: HeaderProps) {
+export function Header({ projectName, onRename, dirty, lastSaved, saveState, canExportPlan, onSave, onExportJson, onExportCsv }: HeaderProps) {
   const { t, lang } = useSettings();
   const [menu, setMenu] = useState(false);
   const locale = lang === 'pl' ? 'pl-PL' : lang === 'ru' ? 'ru-RU' : 'en-GB';
@@ -21,10 +24,14 @@ export function Header({ projectName, lastSaved, saveState, canExportPlan, onSav
   return (
     <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 flex items-center px-5 gap-4 flex-shrink-0">
       <div className="flex flex-col min-w-0">
-        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{projectName}</span>
-        <span className={`text-[11px] ${saveState === 'error' ? 'text-red-500' : 'text-gray-400 dark:text-slate-500'}`} role="status">
+        <input key={projectName} defaultValue={projectName} maxLength={120} aria-label={t.modal_name} title={t.header_rename}
+          onBlur={e => { const v = e.target.value.trim(); if (v) onRename(v); else e.target.value = projectName; }}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = projectName; e.currentTarget.blur(); } }}
+          className="w-64 max-w-full -ml-1.5 px-1.5 rounded text-sm font-semibold truncate bg-transparent text-gray-900 dark:text-gray-100 border border-transparent hover:border-gray-300 dark:hover:border-slate-600 focus:border-blue-500 focus:outline-none" />
+        <span className={`text-[11px] ${saveState === 'error' ? 'text-red-600' : dirty && saveState === 'idle' ? 'text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-slate-400'}`} role="status">
           {saveState === 'saving' ? t.header_saving
             : saveState === 'error' ? t.header_save_error
+            : dirty ? t.header_dirty
             : lastSaved
               ? `${t.header_last_save} ${lastSaved.toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
               : t.header_not_saved}
@@ -33,9 +40,9 @@ export function Header({ projectName, lastSaved, saveState, canExportPlan, onSav
 
       <div className="flex-1" />
 
-      <button onClick={onSave} disabled={saveState === 'saving'} className={`${btn} disabled:opacity-50`}>
+      <button onClick={onSave} disabled={saveState === 'saving'} title="Ctrl+S" className={`${btn} disabled:opacity-50`}>
         {saveState === 'error' ? <AlertCircle size={13} className="text-red-500" />
-          : lastSaved ? <Check size={13} className="text-green-600" /> : <Save size={13} />}
+          : lastSaved && !dirty ? <Check size={13} className="text-green-600" /> : <Save size={13} />}
         {t.header_save}
       </button>
       <div className="relative">

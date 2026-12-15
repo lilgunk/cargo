@@ -160,3 +160,16 @@ describe('useCargoStore', () => {
     expect(result.current.placed).toHaveLength(8);
   });
 });
+
+describe('planning while the list changes', () => {
+  it('ignores a plan computed for an older cargo list', async () => {
+    const { result } = renderHook(() => useCargoStore(SAMPLE_CARGO));
+    await act(async () => {
+      const running = result.current.optimize();
+      result.current.removeCargo(SAMPLE_CARGO[0].id);
+      await running;
+    });
+    expect(result.current.plan).toBeNull();
+    expect(result.current.optimizing).toBe(false);
+  });
+});

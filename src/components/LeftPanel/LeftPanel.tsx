@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { CargoList } from '../CargoList/CargoList';
 import { vehicleService } from '../../services/vehicleService';
 import type { CargoStore } from '../../hooks/useCargoStore';
 import { useSettings } from '../../contexts/SettingsContext';
 import { allowedDims, MAX_UNITS } from '../../algorithm/packCargo';
-import type { RotationRule } from '../../types';
+import type { CargoItem, RotationRule } from '../../types';
 
 type Tab = 'box' | 'pallet';
 
@@ -16,23 +17,6 @@ const PALLETS = {
 } as const;
 type PalletType = keyof typeof PALLETS;
 const PALLET_BASE_HEIGHT = 144;
-
-function VanFrontSVG() {
-  return (
-    <svg viewBox="0 0 90 70" className="w-full h-full">
-      <rect x="10" y="8" width="70" height="48" rx="3" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1" />
-      <rect x="14" y="12" width="62" height="26" rx="2" fill="#bfdbfe" fillOpacity="0.6" stroke="#93c5fd" strokeWidth="0.8" strokeOpacity="0.7" />
-      <rect x="16" y="14" width="27" height="22" rx="1" fill="#dbeafe" fillOpacity="0.5" />
-      <rect x="47" y="14" width="27" height="22" rx="1" fill="#dbeafe" fillOpacity="0.5" />
-      <rect x="22" y="40" width="18" height="10" rx="1" fill="#f8fafc" stroke="#94a3b8" strokeWidth="0.7" />
-      <rect x="50" y="40" width="18" height="10" rx="1" fill="#f8fafc" stroke="#94a3b8" strokeWidth="0.7" />
-      <circle cx="22" cy="60" r="10" fill="#334155" stroke="#64748b" strokeWidth="1.2" />
-      <circle cx="22" cy="60" r="5" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-      <circle cx="68" cy="60" r="10" fill="#334155" stroke="#64748b" strokeWidth="1.2" />
-      <circle cx="68" cy="60" r="5" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-    </svg>
-  );
-}
 
 function VanSideSVG() {
   return (
@@ -51,7 +35,7 @@ function VanSideSVG() {
 }
 
 export function LeftPanel({ store }: { store: CargoStore }) {
-  const { vehicleId, setVehicleId, vehicle, cargoItems, addCargo, removeCargo } = store;
+  const { vehicleId, setVehicleId, vehicle, cargoItems, addCargo, updateCargo, totalItems } = store;
   const { t } = useSettings();
   const [ddOpen, setDdOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('box');
@@ -63,9 +47,34 @@ export function LeftPanel({ store }: { store: CargoStore }) {
   const [palletStackable, setPalletStackable] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const totalWeight = cargoItems.reduce((s, c) => s + c.weight * c.quantity, 0);
-  const totalItems  = cargoItems.reduce((s, c) => s + c.quantity, 0);
-  const multiStop = cargoItems.some(c => (c.stop ?? 1) > 1);
+  const [formOpen, setFormOpen] = useState(true); // folded: more room for the list
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // the edited item may disappear meanwhile (removed, another project opened)
+  const editing = cargoItems.find(c => c.id === editingId) ?? null;
+
+    function startEdit(c: CargoItem) {
+    setEditingId(c.id);
+    setFormOpen(true);
+    setFormError(null);
+    setForm({ name: c.name, length: String(c.length), width: String(c.width), height: String(c.height), weight: String(c.weight), qty: String(c.quantity), stop: String(c.stop ?? 1) });
+    if (c.kind === 'pallet') {
+      setTab('pallet');
+      setPalletStackable(c.stackable);
+      const type = (Object.keys(PALLETS) as PalletType[]).find(k => PALLETS[k].length === c.length && PALLETS[k].width === c.width);
+      if (type) setPalletType(type);
+    } else {
+      setTab('box');
+      setRotation(c.rotation);
+      setStackable(c.stackable);
+      setFloorOnly(!!c.floorOnly);
+    }
+  }
+
+  function stopEdit() {
+    setEditingId(null);
+    setFormError(null);
+    setForm(f => ({ ...f, name: '', qty: '1' }));
+  }
 
   function handleAdd() {
     setFormError(null);
@@ -78,7 +87,7 @@ export function LeftPanel({ store }: { store: CargoStore }) {
     const stop = parseInt(form.stop, 10);
     if (!(l > 0 && w > 0 && h > 0 && wt > 0 && qty > 0 && stop > 0)) { setFormError(t.left_err_numbers); return; }
     if (pallet && h <= PALLET_BASE_HEIGHT) { setFormError(t.left_err_pallet_height); return; }
-    if (totalItems + qty > MAX_UNITS) { setFormError(t.left_err_too_many.replace('{n}', String(MAX_UNITS))); return; }
+    if (totalItems - (editing?.quantity ?? 0) + qty > MAX_UNITS) { setFormError(t.left_err_too_many.replace('{n}', String(MAX_UNITS))); return; }
     const rot: RotationRule = pallet ? 'horizontal' : rotation;
 
     // Z4: the item must fit the cargo space in at least one allowed orientation.
@@ -89,29 +98,29 @@ export function LeftPanel({ store }: { store: CargoStore }) {
       return;
     }
     const name = form.name.trim() || (pallet ? `${t.left_pallet} ${t[`left_pallet_${palletType}`]}` : '');
-    addCargo({
+    const fields = {
       name, length: l, width: w, height: h, weight: wt, quantity: qty, rotation: rot,
       stackable: pallet ? palletStackable : stackable,
       floorOnly: pallet ? true : floorOnly,
-      kind: pallet ? 'pallet' : 'box',
+      kind: pallet ? 'pallet' as const : 'box' as const,
       stop: stop > 1 ? stop : undefined,
-    });
-    setForm(f => ({ ...f, name: '', qty: '1' }));
+    };
+    if (editing) updateCargo(editing.id, fields);
+    else addCargo(fields);
+    stopEdit();
   }
-
-  const rotationShort: Record<RotationRule, string> = {
-    none: t.left_rot_none_short, horizontal: t.left_rot_horizontal_short, any: t.left_rot_any_short,
-  };
 
   const inputCls = 'w-full px-2 py-1.5 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:border-blue-500 tabular-nums';
 
+  const labelCls = 'block text-[11px] text-gray-600 dark:text-slate-400 mb-0.5 truncate';
+
   return (
-    <aside className="w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 flex flex-col overflow-y-auto flex-shrink-0">
+    <aside className="w-full lg:w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 flex flex-col lg:overflow-y-auto flex-shrink-0">
       {/* Vehicle */}
-      <div className="px-4 pt-4 pb-3 border-b border-gray-200 dark:border-slate-700 flex-shrink-0">
+      <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700 flex-shrink-0">
         <div className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2">{t.left_vehicle}</div>
-        <div className="relative mb-3">
-          <button onClick={() => setDdOpen(o => !o)}
+        <div className="relative mb-2">
+          <button onClick={() => setDdOpen(o => !o)} aria-expanded={ddOpen} aria-label={`${t.left_vehicle}: ${vehicle.name}`}
             className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-xs text-gray-700 dark:text-gray-200 hover:border-gray-400 transition-colors">
             <span className="truncate">{vehicle.name}</span>
             <ChevronDown size={13} className={`text-gray-400 flex-shrink-0 ml-1 transition-transform ${ddOpen ? 'rotate-180' : ''}`} />
@@ -127,52 +136,40 @@ export function LeftPanel({ store }: { store: CargoStore }) {
             </div>
           )}
         </div>
-        <div className="flex gap-2 mb-3">
-          {[vehicle.images?.side, vehicle.images?.front].map((src, i) => (
-            <div key={i} className="flex-1 aspect-[10/9] bg-gray-50 dark:bg-slate-800 rounded-lg overflow-hidden">
-              {src ? <img src={src} alt="" className="w-full h-full object-contain p-1" />
-                   : <div className="p-1.5 w-full h-full">{i === 0 ? <VanSideSVG /> : <VanFrontSVG />}</div>}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 mb-2">
-          {[
-            { label: t.left_length, val: vehicle.length },
-            { label: t.left_width,  val: vehicle.width },
-            { label: t.left_height, val: vehicle.height },
-          ].map(({ label, val }) => (
-            <div key={label} className="text-center">
-              <div className="text-[10px] text-gray-400 dark:text-slate-500">{label}</div>
-              <div className="text-xs font-semibold text-gray-800 dark:text-gray-200 tabular-nums">{val.toLocaleString()}</div>
-              <div className="text-[10px] text-gray-400 dark:text-slate-500">{t.left_mm}</div>
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-between text-xs px-0.5">
-          <span className="text-gray-400 dark:text-slate-500">{t.left_capacity}</span>
-          <span className="text-gray-700 dark:text-gray-300 font-medium tabular-nums">{vehicle.maxWeight} {t.unit_kg}</span>
+        <div className="flex items-center gap-3">
+          <div className="w-20 h-12 flex-shrink-0">
+            {vehicle.images?.side ? <img src={vehicle.images.side} alt="" className="w-full h-full object-contain" /> : <VanSideSVG />}
+          </div>
+          <div className="min-w-0 text-[11px] leading-relaxed text-gray-600 dark:text-slate-300 tabular-nums">
+            <div title={`${t.left_length} × ${t.left_width} × ${t.left_height}`}>{vehicle.length} × {vehicle.width} × {vehicle.height} {t.left_mm}</div>
+            <div>{t.left_capacity}: <b className="font-semibold text-gray-900 dark:text-gray-100">{vehicle.maxWeight} {t.unit_kg}</b></div>
+          </div>
         </div>
       </div>
 
       {/* Add cargo */}
       <div className="px-4 pt-3 pb-3 border-b border-gray-200 dark:border-slate-700 flex-shrink-0">
-        <div className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2">{t.left_add}</div>
-        <div className="flex border-b border-gray-200 dark:border-slate-700 mb-3">
+        <button type="button" onClick={() => setFormOpen(o => !o)} aria-expanded={formOpen} className="w-full flex items-center justify-between gap-2 text-left">
+          <h2 className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate">{editing ? `${t.list_editing}: ${editing.name}` : t.left_add_title}</h2>
+          <ChevronDown size={14} className={`flex-shrink-0 text-gray-500 transition-transform ${formOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {formOpen && (<>
+        <div className="flex border-b border-gray-200 dark:border-slate-700 mt-1.5 mb-2">
           {(['box', 'pallet'] as Tab[]).map(tb => (
             <button key={tb} onClick={() => setTab(tb)}
-              className={`pb-2 px-1 mr-4 text-xs transition-colors border-b-2 -mb-px ${
-                tab === tb ? 'border-blue-500 text-blue-600 font-medium' : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+              className={`pb-1.5 px-1 mr-4 text-xs transition-colors border-b-2 -mb-px ${
+                tab === tb ? 'border-blue-500 text-blue-600 font-medium' : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-gray-200'
               }`}>
               {tb === 'box' ? t.left_box : t.left_pallet}
             </button>
           ))}
         </div>
-        <div className="mb-2">
-          <label className="block text-[11px] text-gray-500 dark:text-slate-400 mb-1">{t.left_name}</label>
+        <label className="block mb-2">
+          <span className={labelCls}>{t.left_name}</span>
           <input type="text" value={form.name} placeholder={t.left_name_ph} maxLength={60}
             onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
             className={inputCls} />
-        </div>
+        </label>
         {tab === 'pallet' && (
           <div className="mb-2">
             <label className="block text-[11px] text-gray-500 dark:text-slate-400 mb-1">{t.left_pallet_type}</label>
@@ -183,36 +180,22 @@ export function LeftPanel({ store }: { store: CargoStore }) {
             </select>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2 mb-2">
-          {(tab === 'pallet'
-            ? [{ label: t.left_pallet_height, key: 'height' }, { label: t.left_weight_kg, key: 'weight' }]
-            : [
-              { label: t.left_length_mm, key: 'length' },
-              { label: t.left_width_mm,  key: 'width' },
-              { label: t.left_height_mm, key: 'height' },
-              { label: t.left_weight_kg, key: 'weight' },
-            ]).map(({ label, key }) => (
-            <div key={key}>
-              <label className="block text-[11px] text-gray-500 dark:text-slate-400 mb-1">{label}</label>
-              <input type="number" value={form[key as keyof typeof form]}
+        <div className="grid grid-cols-3 gap-2 mb-2">
+          {([
+            ...(tab === 'box' ? [['length', t.left_length_mm, t.left_length], ['width', t.left_width_mm, t.left_width]] as const : []),
+            ['height', tab === 'box' ? t.left_height_mm : t.left_pallet_height, tab === 'box' ? t.left_height : t.left_pallet_height],
+            ['weight', t.left_weight_kg, t.left_weight_kg],
+            ['qty', t.left_qty, t.left_qty],
+            ['stop', t.left_stop, t.left_stop],
+          ] as const).map(([key, label, short]) => (
+            <label key={key} className={`block ${tab === 'pallet' && key === 'height' ? 'col-span-2' : ''}`} title={key === 'stop' ? t.left_stop_hint : label}>
+              <span className={labelCls}>{short}</span>
+              <input type="number" min={key === 'weight' ? 0 : 1} value={form[key]} aria-label={label}
                 onChange={e => { setFormError(null); setForm(f => ({ ...f, [key]: e.target.value })); }}
+                onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
                 className={inputCls} />
-            </div>
+            </label>
           ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2 mb-2">
-          <div>
-            <label className="block text-[11px] text-gray-500 dark:text-slate-400 mb-1">{t.left_qty}</label>
-            <input type="number" value={form.qty} aria-label={t.left_qty}
-              onChange={e => setForm(f => ({ ...f, qty: e.target.value }))}
-              className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-[11px] text-gray-500 dark:text-slate-400 mb-1 truncate" title={t.left_stop}>{t.left_stop}</label>
-            <input type="number" min={1} value={form.stop} aria-label={t.left_stop}
-              onChange={e => setForm(f => ({ ...f, stop: e.target.value }))}
-              className={inputCls} />
-          </div>
         </div>
         {tab === 'box' ? (
           <>
@@ -242,68 +225,23 @@ export function LeftPanel({ store }: { store: CargoStore }) {
             <p className="mb-3 text-[10px] leading-snug text-gray-500 dark:text-slate-400">{t.left_pallet_note}</p>
           </>
         )}
-        <button onClick={handleAdd}
-          className="w-full py-2 rounded-lg bg-gray-900 dark:bg-blue-600 text-white text-xs font-medium hover:bg-gray-800 dark:hover:bg-blue-700 transition-colors">
-          {t.left_add}
-        </button>
-        {formError && <p className="mt-2 text-[10px] text-red-500 leading-snug">{formError}</p>}
+        <div className="flex gap-2">
+          {editing && (
+            <button onClick={stopEdit}
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
+              {t.modal_cancel}
+            </button>
+          )}
+          <button onClick={handleAdd}
+            className="flex-1 py-2 rounded-lg border border-blue-600 text-blue-700 dark:text-blue-300 dark:border-blue-500 text-xs font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">
+            {editing ? t.list_save : t.left_add}
+          </button>
+        </div>
+        {formError && <p className="mt-2 text-[11px] text-red-600 dark:text-red-400 leading-snug" role="alert">{formError}</p>}
+        </>)}
       </div>
 
-      {/* Cargo list */}
-      <div className="flex flex-col px-4 pt-3">
-        <div className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2">{t.left_list}</div>
-        {cargoItems.length === 0 && (
-          <p className="py-4 text-center text-[11px] leading-snug text-gray-400 dark:text-slate-500 border border-dashed border-gray-300 dark:border-slate-700 rounded-lg">
-            {t.left_list_empty}
-          </p>
-        )}
-        <div className="space-y-1.5">
-          {cargoItems.map(item => (
-            <div key={item.id}
-              className="flex items-start gap-2 p-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 group">
-              <div className="w-5 h-5 rounded flex-shrink-0 mt-0.5 flex items-center justify-center"
-                style={{ backgroundColor: item.color + '22', border: `1.5px solid ${item.color}66` }}>
-                <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: item.color }} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs text-gray-800 dark:text-gray-200 font-medium leading-tight truncate" title={item.name}>
-                  {item.name}
-                </div>
-                <div className="text-[10px] text-gray-600 dark:text-slate-300 tabular-nums mt-0.5">
-                  {item.length} × {item.width} × {item.height} {t.left_mm}
-                </div>
-                <div className="text-[10px] text-gray-500 dark:text-slate-400 mt-0.5">
-                  {item.weight} {t.unit_kg} · {item.quantity} {t.unit_pcs}
-                </div>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  <span className="px-1.5 py-px rounded text-[9px] bg-gray-200/70 dark:bg-slate-700 text-gray-600 dark:text-slate-300">{rotationShort[item.rotation]}</span>
-                  {multiStop && (
-                    <span className="px-1.5 py-px rounded text-[9px] bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300">{t.left_stop_tag.replace('{n}', String(item.stop ?? 1))}</span>
-                  )}
-                  {item.floorOnly && (
-                    <span className="px-1.5 py-px rounded text-[9px] bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300">{t.left_floor_only_tag}</span>
-                  )}
-                  {!item.stackable && (
-                    <span className="px-1.5 py-px rounded text-[9px] bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">{t.left_not_stackable_tag}</span>
-                  )}
-                </div>
-              </div>
-              <button onClick={() => removeCargo(item.id)}
-                className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all flex-shrink-0 mt-0.5">
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-between py-3 border-t border-gray-200 dark:border-slate-700 flex-shrink-0">
-          <span className="text-[11px] text-gray-400 dark:text-slate-500">
-            {t.left_total_weight}: <span className="text-gray-700 dark:text-gray-300 font-medium">{totalWeight} {t.unit_kg}</span>
-          </span>
-          <span className="text-[11px] text-gray-400 dark:text-slate-500">
-            {t.left_total_items}: <span className="text-gray-700 dark:text-gray-300 font-medium">{totalItems}</span>
-          </span>
-        </div>
-      </div>
+      <CargoList store={store} editingId={editing?.id ?? null} onEdit={startEdit} />
     </aside>
   );
 }

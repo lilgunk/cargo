@@ -24,7 +24,8 @@ const setup = () => render(<SettingsProvider><Planner /></SettingsProvider>); //
 afterEach(cleanup);
 
 async function compute() {
-  fireEvent.click(screen.getByRole('button', { name: /Rozmieść ładunek/ }));
+  // the same action is offered over the empty 3D view and in the right panel
+  fireEvent.click(screen.getAllByRole('button', { name: /Rozmieść ładunek/ }).at(-1)!);
   await act(() => new Promise(r => setTimeout(r, 10)));
 }
 
@@ -124,7 +125,55 @@ describe('pallet tab', () => {
     fireEvent.change(weight, { target: { value: '300' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Dodaj ładunek' }).at(-1)!);
     expect(screen.getAllByText('Paleta EUR').length).toBeGreaterThanOrEqual(2); // cargo list + legend
-    expect(screen.getByText('1200 × 800 × 1200 mm')).toBeTruthy();
+    expect(screen.getByText('1200 × 800 × 1200 mm · 300 kg')).toBeTruthy();
     expect(screen.getAllByText('tylko podłoga').length).toBeGreaterThan(0);
+  });
+});
+
+describe('cargo list', () => {
+  const add = () => fireEvent.click(screen.getByRole('button', { name: 'Dodaj ładunek' }));
+  const renderEmpty = () => render(<SettingsProvider><EmptyPlanner /></SettingsProvider>);
+
+  it('merges identical cargo into one row instead of flooding the list', () => {
+    renderEmpty();
+    for (let i = 0; i < 30; i++) add();
+    expect(screen.getAllByText(/^Ładunek \d+$/)).toHaveLength(1);
+    expect(screen.getByText('30 szt.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Przystanek'), { target: { value: '2' } }); // another stop → another row
+    add();
+    expect(screen.getAllByText(/^Ładunek \d+$/)).toHaveLength(2);
+  });
+
+  it('edits an item in the form and changes its quantity on the list', () => {
+    renderEmpty();
+    add();
+    fireEvent.click(screen.getByRole('button', { name: 'Zwiększ ilość: Ładunek 1' }));
+    expect(screen.getByText('2 szt.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edytuj: Ładunek 1' }));
+    fireEvent.change(screen.getByLabelText('Długość (mm)'), { target: { value: '750' } });
+    fireEvent.change(screen.getByPlaceholderText('Np. Lodówka'), { target: { value: 'Regał' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz zmiany' }));
+    expect(screen.getByText('750 × 400 × 300 mm · 15 kg')).toBeTruthy();
+    expect(screen.getByText('Regał')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dodaj ładunek' })).toBeTruthy();
+  });
+
+  it('shows how many units of each item were placed', async () => {
+    setup();
+    await compute();
+    expect(screen.getByText('8/8')).toBeTruthy();
+  });
+});
+
+describe('legend under the 3D view', () => {
+  it('stays short for a long cargo list; the rest opens in a pop-up', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ ...SAMPLE_CARGO[0], id: `c${i}`, name: `Klient ${i}`, quantity: 1 }));
+    function Many() { return <ContainerView store={useCargoStore(many)} />; }
+    render(<SettingsProvider><Many /></SettingsProvider>);
+    expect(screen.getAllByText(/^Klient/)).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Wszystkie ładunki (40)' }));
+    fireEvent.click(screen.getByText('Klient 39'));
+    expect(screen.getAllByText(/^Klient/)).toHaveLength(4); // closed again, the picked one is now visible
+    expect(screen.getByText('Klient 39').closest('button')!.getAttribute('aria-pressed')).toBe('true');
   });
 });
