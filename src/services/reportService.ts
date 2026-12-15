@@ -2,6 +2,7 @@
 // loads the van — summary, weight distribution, top and side views, the loading
 // steps in order and what did not fit. Printed or saved as PDF from the browser.
 import type { PlanResult } from '../algorithm/computePlan';
+import { looseUnits } from '../algorithm/transitStability';
 import { weightDistribution } from '../algorithm/weightDistribution';
 import type { Translations } from '../i18n/translations';
 import type { PlacedUnit, Vehicle } from '../types';
@@ -65,12 +66,13 @@ export function buildReportHtml({ projectName, vehicle, plan, totalUnits, stops,
     else unplaced.set(key, { name: u.name, reason: t[`reason_${u.reason}`] ?? u.reason, count: 1 });
   }
 
+  const loose = new Set(looseUnits(placed, vehicle).map(l => l.step));
   const multiStop = !!stops && Object.values(stops).some(s => s > 1);
-  const rows = placed.map(u => `<tr><td>${u.step}</td>${multiStop ? `<td>${stops![u.cargoId] ?? 1}</td>` : ''}<td>${escapeHtml(u.name)}</td>
+  const rows = placed.map(u => `<tr><td>${u.step}</td>${multiStop ? `<td>${stops![u.cargoId] ?? 1}</td>` : ''}<td>${escapeHtml(u.name)}${loose.has(u.step) ? ` <b class="warn">⚠ ${escapeHtml(t.report_strap)}</b>` : ''}</td>
 <td>${u.length} × ${u.width} × ${u.height}</td><td>${fmt(u.x)} / ${fmt(u.y)} / ${fmt(u.z)}</td>
 <td>${escapeHtml(supportLabel[u.support] ?? u.support)}</td><td>${fmt(u.weight, u.weight % 1 ? 1 : 0)}</td></tr>`).join('');
 
-  const warnings = [wd.lateralImbalance && t.weight_warn_lateral, wd.highCentre && t.weight_warn_high].filter(Boolean) as string[];
+  const warnings = [loose.size > 0 && t.transit_loose.replace('{n}', String(loose.size)), wd.lateralImbalance && t.weight_warn_lateral, wd.highCentre && t.weight_warn_high].filter(Boolean) as string[];
 
   return `<!doctype html>
 <html lang="${escapeHtml(locale.slice(0, 2))}"><head><meta charset="utf-8">

@@ -1,7 +1,7 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
 import { weightDistribution } from '../../algorithm/weightDistribution';
-import type { PlacedUnit, Vehicle } from '../../types';
+import type { CargoStore } from '../../hooks/useCargoStore';
 
 function SplitBar({ left, labelLeft, labelRight, warn }: { left: number; labelLeft: string; labelRight: string; warn?: boolean }) {
   const l = Math.round(left * 100);
@@ -19,8 +19,9 @@ function SplitBar({ left, labelLeft, labelRight, warn }: { left: number; labelLe
   );
 }
 
-/** Centre of gravity and left/right, front/rear split of the computed plan. */
-export function WeightBalance({ placed, vehicle }: { placed: PlacedUnit[]; vehicle: Vehicle }) {
+/** Centre of gravity, left/right and front/rear split, and the units that need straps. */
+export function WeightBalance({ store }: { store: CargoStore }) {
+  const { placed, vehicle, loose, showLoose, toggleLoose } = store;
   const { t } = useSettings();
   const wd = weightDistribution(placed, vehicle);
   if (!wd.centre) return null;
@@ -35,6 +36,21 @@ export function WeightBalance({ placed, vehicle }: { placed: PlacedUnit[]; vehic
         <div className="flex justify-between"><span>{t.weight_centre_x}</span><span className="tabular-nums text-gray-800 dark:text-gray-200">{Math.round(wd.centre.x)} mm</span></div>
         <div className="flex justify-between"><span>{t.weight_centre_z}</span><span className="tabular-nums text-gray-800 dark:text-gray-200">{Math.round(wd.centre.z)} mm</span></div>
       </div>
+      {loose.size === 0 ? (
+        <p className="flex gap-1.5 text-[11px] leading-snug text-green-700 dark:text-green-400">
+          <ShieldCheck size={13} className="flex-shrink-0 mt-px" />{t.transit_ok}
+        </p>
+      ) : (
+        <div className="rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 px-2.5 py-2">
+          <p className="flex gap-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+            <AlertTriangle size={13} className="flex-shrink-0 mt-px" />{t.transit_loose.replace('{n}', String(loose.size))}
+          </p>
+          <button onClick={toggleLoose} aria-pressed={showLoose}
+            className="mt-1.5 ml-[19px] text-[11px] font-semibold text-amber-800 dark:text-amber-300 underline underline-offset-2">
+            {showLoose ? t.legend_clear : t.transit_show}
+          </button>
+        </div>
+      )}
       {warnings.map(w => (
         <p key={w} className="flex gap-1.5 text-[10px] leading-snug text-amber-700 dark:text-amber-400">
           <AlertTriangle size={12} className="flex-shrink-0 mt-px" />{w}

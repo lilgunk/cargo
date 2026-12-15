@@ -8,6 +8,7 @@
 // The search is deterministic: the same input always gives the same result.
 
 import type { CargoItem, PackingResult, PlacedUnit, SupportKind, UnplacedReason, UnplacedUnit, Vehicle } from '../types';
+import { fallRisk } from './transitStability';
 
 export interface Box { x: number; y: number; z: number; l: number; w: number; h: number }
 type Point = { x: number; y: number; z: number };
@@ -37,8 +38,20 @@ export interface PackOptions {
    * above it on the floor. Floor-only cargo is always packed first.
    */
   nonStackableLast?: boolean;
+  /** Stack no higher than this (mm): spreads the load over the floor instead of piling it up. */
+  ceiling?: number;
+  /** Changes the sort values by up to ±30 %, differently for every seed (reproducible). */
+  seed?: number;
   /** performance.now() time after which the run gives up (result marked `aborted`). */
   deadline?: number;
+}
+
+/** Reproducible pseudo-random number 0..1 for a cargo item and a seed (integer hash). */
+function noise(seed: number, index: number): number {
+  let h = Math.imul(seed, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32;
 }
 
 const SORT_VALUE: Record<SortRule, (i: CargoItem) => number> = {
@@ -174,6 +187,7 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
   const positionOrder = POSITION_ORDER[options.positions ?? 'floor-first'];
   const maxContact = options.positions === 'max-contact';
   const arches = wheelArchBoxes(vehicle);
+  const ceiling = Math.min(options.ceiling ?? Infinity, vehicle.height);
   const placed: Placed[] = [];
   const solids: Box[] = [...arches];        // arches + placed cargo, kept up to date
   const unplaced: UnplacedUnit[] = [];
@@ -183,7 +197,7 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
 
   function addPoints(ps: Point[]) {
     for (const p of ps) {
-      if (p.x >= vehicle.length || p.y >= vehicle.width || p.z >= vehicle.height) continue;
+      if (p.x >= vehicle.length || p.y >= vehicle.width || p.z >= ceiling) continue;
       const k = `${p.x},${p.y},${p.z}`;
       if (pointKeys.has(k)) continue;
       if (solids.some(s => containsPoint(s, p))) continue;
@@ -196,7 +210,7 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
   function check(d: Dims, p: Point): Check {
     const box: Box = { ...p, ...d };
     // inside the cargo space
-    if (box.x + box.l > vehicle.length || box.y + box.w > vehicle.width || box.z + box.h > vehicle.height) {
+    if (box.x + box.l > vehicle.length || box.y + box.w > vehicle.width || box.z + box.h > ceiling) {
       return { ok: false, hadRoom: false, reason: 'NO_SPACE' };
     }
     // no collisions with arches or other cargo
@@ -262,6 +276,15 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
     return a;
   }
 
+  /**
+   * For a low, steady load: "do not stack" cargo still leaves the floor free when it can,
+   * but goes to the LOWEST such spot, and among equally low ones to the best supported side-on.
+   */
+  function offFloorScore(b: Box): number {
+    const surface = 2 * (b.l * b.w + b.l * b.h + b.w * b.h);
+    return (b.z > 0 ? 1e6 : 0) - (b.z + b.h) + 100 * contactArea(b) / surface;
+  }
+
   /** Orientations to try, best first. */
   function orientationsFor(item: CargoItem, dims: Dims[]): Dims[] {
     if (options.orientation === undefined) return [...dims].sort((a, b) => a.h - b.h);
@@ -309,7 +332,10 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
         for (const d of dims) {
           const r = check(d, p);
           if (r.ok) {
-            const score = preferHigh ? p.z + d.h : contactArea({ ...p, ...d });
+            const box = { ...p, ...d };
+            const score = !preferHigh ? contactArea(box)
+              : options.ceiling === undefined ? p.z + d.h
+              : offFloorScore(box);
             if (!best || score > best.score) best = { p, d, support: r.support, score };
           } else if (r.hadRoom) {
             counts.set(r.reason, (counts.get(r.reason) ?? 0) + 1);
@@ -338,11 +364,13 @@ export function packCargo(items: CargoItem[], vehicle: Vehicle, options: PackOpt
   // Groups: floor-only first (they need the floor), then normal cargo, then — optionally —
   // "do not stack" cargo. Inside a group: the chosen rule (largest first), volume, weight, input order.
   const group = (i: CargoItem) => (i.floorOnly ? 0 : options.nonStackableLast && !i.stackable ? 2 : 1);
+  // one factor per cargo item, so identical units still stay together
+  const factor = items.map((_, index) => (options.seed === undefined ? 1 : 0.7 + 0.6 * noise(options.seed, index)));
   const units = items.flatMap((item, index) => Array.from({ length: item.quantity }, () => ({ item, index })));
   units.sort((a, b) =>
     stopOf(b.item) - stopOf(a.item) ||   // later stops first: deeper in the van
     group(a.item) - group(b.item) ||
-    sortValue(b.item) - sortValue(a.item) ||
+    sortValue(b.item) * factor[b.index] - sortValue(a.item) * factor[a.index] ||
     SORT_VALUE.volume(b.item) - SORT_VALUE.volume(a.item) ||
     b.item.weight - a.item.weight ||
     a.index - b.index);
@@ -423,6 +451,8 @@ export interface PlanQuality {
   weight: number;
   /** floor taken by "do not stack" cargo that is allowed higher up (mm²) — floor is the most valuable space */
   blockedFloor: number;
+  /** cargo that could fall while driving: mass × drop, 0 = everything is held (see transitStability) */
+  fallRisk: number;
   /** empty space above "do not stack" cargo up to the roof — unusable (mm³) */
   deadSpace: number;
   /** how far from the cab the cargo reaches (mm) — less = more free floor at the doors */
@@ -430,40 +460,51 @@ export interface PlanQuality {
   comZ: number;
 }
 
-export function planQuality(r: PackingResult, vehicleHeight = 0): PlanQuality {
+export function planQuality(r: PackingResult, vehicle: Vehicle): PlanQuality {
   let volume = 0, weight = 0, mz = 0, deadSpace = 0, loadingLength = 0, blockedFloor = 0;
   for (const u of r.placed) {
     volume += u.length * u.width * u.height;
     weight += u.weight;
     mz += u.weight * (u.z + u.height / 2);
-    if (u.stackable === false) deadSpace += u.length * u.width * Math.max(0, vehicleHeight - u.z - u.height);
+    if (u.stackable === false) deadSpace += u.length * u.width * Math.max(0, vehicle.height - u.z - u.height);
     if (u.stackable === false && !u.floorOnly && u.z === 0) blockedFloor += u.length * u.width;
     loadingLength = Math.max(loadingLength, u.x + u.length);
   }
-  return { volume, units: r.placed.length, weight, blockedFloor, deadSpace, loadingLength, comZ: weight > 0 ? mz / weight : 0 };
+  return {
+    volume, units: r.placed.length, weight, blockedFloor, fallRisk: fallRisk(r.placed, vehicle),
+    deadSpace, loadingLength, comZ: weight > 0 ? mz / weight : 0,
+  };
 }
 
-/** A centre of gravity lower by more than this share of the cargo-space height wins over a shorter load. */
-export const LOW_CENTRE_MARGIN = 0.15;
+/**
+ * Danger in transit, 0 = none: cargo that could fall plus the height of the centre of
+ * gravity (a high load tips over more easily and makes the van sway), both as a share of
+ * the cargo-space height. Falling cargo counts double.
+ */
+export const transitRisk = (q: PlanQuality, vehicleHeight: number) => 2 * q.fallRisk + q.comZ / vehicleHeight;
+
+/** Plans within one step are equally safe, and the next criterion decides. Fixed steps keep the order transitive. */
+export const RISK_STEP = 0.01;
 
 /**
- * a better than b: more volume loaded, more units, more mass; on a tie: less
- * floor taken by "do not stack" cargo, less wasted space above it, a clearly
- * lower centre of gravity (a tall free-standing wall can tip over in transit),
- * a shorter loading length (free floor at the doors), then a lower centre of mass.
+ * a better than b: more volume loaded, more units, more mass; on a tie: less floor
+ * taken by "do not stack" cargo, then safety in transit — less cargo that could fall,
+ * a lower centre of gravity — and only then tidiness: less wasted space above "do not
+ * stack" cargo and a shorter loading length (free floor at the doors).
  */
-function better(a: PlanQuality, b: PlanQuality, vehicleHeight = 0): boolean {
+function better(a: PlanQuality, b: PlanQuality, vehicleHeight: number): boolean {
   if (a.volume !== b.volume) return a.volume > b.volume;
   if (a.units !== b.units) return a.units > b.units;
   if (a.weight !== b.weight) return a.weight > b.weight;
   if (a.blockedFloor !== b.blockedFloor) return a.blockedFloor < b.blockedFloor;
+  const risk = (q: PlanQuality) => Math.floor(transitRisk(q, vehicleHeight) / RISK_STEP);
+  if (risk(a) !== risk(b)) return risk(a) < risk(b);
   if (a.deadSpace !== b.deadSpace) return a.deadSpace < b.deadSpace;
-  if (vehicleHeight > 0 && Math.abs(a.comZ - b.comZ) > LOW_CENTRE_MARGIN * vehicleHeight) return a.comZ < b.comZ;
   if (a.loadingLength !== b.loadingLength) return a.loadingLength < b.loadingLength;
   return a.comZ < b.comZ - 1e-9;
 }
 
-export interface Variant { sortBy: SortRule; positions: PositionRule; orientation?: number; nonStackableLast?: boolean }
+export interface Variant { sortBy: SortRule; positions: PositionRule; orientation?: number; nonStackableLast?: boolean; ceiling?: number; seed?: number }
 
 export interface BestPlan extends PackingResult, Variant {
   variantsTried: number;
@@ -497,30 +538,99 @@ export function portfolio(): Variant[] {
 export const MAX_UNITS = 1000;            // units in one plan (checked in the form)
 export const PLAN_TIME_BUDGET_MS = 8000;  // stop trying further variants after this
 
+/** Share of the time budget for the portfolio before the search for a lower load starts. */
+const PORTFOLIO_SHARE = 0.75;
+const CEILING_STEPS = 6;
+/** Variants repeated under a lower ceiling: layers, low walls and columns. */
+const LOW_VARIANTS: Variant[] = [
+  { sortBy: 'weight', positions: 'floor-first', nonStackableLast: true },
+  { sortBy: 'weight', positions: 'cab-first', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'cab-first', nonStackableLast: true },
+  { sortBy: 'baseArea', positions: 'cab-first', nonStackableLast: true },
+  { sortBy: 'height', positions: 'cab-first', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'wall-first', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'floor-first', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'cab-first', orientation: 0, nonStackableLast: true },
+  { sortBy: 'volume', positions: 'cab-first', orientation: 1, nonStackableLast: true },
+  { sortBy: 'volume', positions: 'max-contact', nonStackableLast: true },
+  { sortBy: 'weight', positions: 'max-contact', nonStackableLast: true },
+];
+
+/** Extra runs with a slightly changed packing order, only to make a load that fits steadier. */
+const RESTARTS = 200;
+const RESTART_BUDGET_MS = 4000; // nobody waits longer than this just for a steadier load
+const RESTART_BASES: Variant[] = [
+  { sortBy: 'weight', positions: 'floor-first', nonStackableLast: true },
+  { sortBy: 'weight', positions: 'max-contact', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'floor-first', nonStackableLast: true },
+  { sortBy: 'volume', positions: 'max-contact', nonStackableLast: true },
+];
+
 /**
- * Runs the heuristic for the variants of portfolio() and keeps the best plan.
+ * Runs the heuristic for the variants of portfolio(), then looks for a lower load:
+ * the same cargo under a lower and lower ceiling (bisection), which spreads it over
+ * the floor. Finally it repeats the search with slightly changed packing orders.
+ * Keeps the best plan.
  * After `budgetMs` no further variants are started (the first one always runs),
  * so large cargo lists get a plan in seconds from fewer variants.
  * Still a heuristic: the best of the tried variants, not a proven optimum.
  */
 export function packCargoBest(items: CargoItem[], vehicle: Vehicle, supportRatio = DEFAULT_SUPPORT_RATIO, budgetMs = Infinity): BestPlan {
-  const variants = portfolio();
   const t0 = performance.now();
   let tried = 0;
   let best: BestPlan | null = null;
   let bestQ: PlanQuality | null = null;
-  for (const v of variants) {
-    if (tried > 0 && performance.now() - t0 > budgetMs) break;
+
+  /** Runs one variant; null = out of time. */
+  function attempt(v: Variant, until: number): PlanQuality | null {
+    if (best && performance.now() - t0 > until) return null;
     // the first variant always completes; later ones give up at the deadline and are discarded
-    const deadline = best ? t0 + budgetMs : undefined;
-    const r = packCargo(items, vehicle, { supportRatio, ...v, deadline });
-    if (r.aborted) break;
+    const r = packCargo(items, vehicle, { supportRatio, ...v, deadline: best ? t0 + until : undefined });
+    if (r.aborted) return null;
     tried++;
-    const q = planQuality(r, vehicle.height);
+    const q = planQuality(r, vehicle);
     if (!best || better(q, bestQ!, vehicle.height)) {
       best = { ...r, ...v, variantsTried: 0 };
       bestQ = q;
     }
+    return q;
   }
-  return { ...best!, variantsTried: tried };
+
+  const variants = portfolio();
+  let next = 0;
+  while (next < variants.length && attempt(variants[next], budgetMs * PORTFOLIO_SHARE)) next++;
+
+  // A lower ceiling only makes sense when nothing was left out for lack of room.
+  const full = bestQ! as PlanQuality;
+  const plan = best! as BestPlan;
+  const roomLeft = plan.unplaced.every(u => u.reason === 'PAYLOAD_EXCEEDED' || u.reason === 'TOO_LARGE' || u.reason === 'DOOR_OPENING');
+  let lowest = vehicle.height; // lowest ceiling under which everything still fitted
+  if (roomLeft && plan.placed.length > 0) {
+    const top = Math.max(...plan.placed.map(u => u.z + u.height));
+    let low = Math.max(full.volume / (vehicle.length * vehicle.width), ...plan.placed.map(u => u.height)); // cannot be lower
+    let high = top;
+    lowest = top;
+    let time = true;
+    // half-way ceilings: down when everything still fits, up when something is left out
+    for (let i = 0; i <= CEILING_STEPS && time && high - low > 10; i++) {
+      const ceiling = i === 0 ? Math.ceil(low) : Math.round((low + high) / 2);
+      let fits = false;
+      for (const v of LOW_VARIANTS) {
+        const q = attempt({ ...v, ceiling }, budgetMs);
+        if (!q) { time = false; break; }
+        if (q.volume === full.volume) fits = true;
+      }
+      if (fits) lowest = high = ceiling; else low = ceiling;
+    }
+  }
+  while (next < variants.length && attempt(variants[next], budgetMs)) next++;
+
+  if (roomLeft && items.length > 1) {
+    for (let seed = 1; seed <= RESTARTS && (bestQ! as PlanQuality).fallRisk > 0; seed++) {
+      const ceiling = lowest + (seed % 3 === 0 ? 1 : 0) * Math.max(0, Math.round((vehicle.height - lowest) / 2));
+      if (!attempt({ ...RESTART_BASES[seed % RESTART_BASES.length], ceiling, seed }, Math.min(budgetMs, RESTART_BUDGET_MS))) break;
+    }
+  }
+
+  return { ...(best! as BestPlan), variantsTried: tried };
 }

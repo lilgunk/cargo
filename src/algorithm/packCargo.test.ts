@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { CargoItem, Vehicle } from '../types';
 import { allowedDims, intersects, MAX_UNITS, packCargo, packCargoBest, planQuality, portfolio } from './packCargo';
+import { looseUnits } from './transitStability';
 import { verifyPacking } from './verifyPacking';
 
 const van = (o: Partial<Vehicle> = {}): Vehicle => ({
@@ -166,8 +167,8 @@ describe('best-of portfolio', () => {
       const best = packCargoBest(items, v);
       const single = packCargo(items, v);
       expect(verifyPacking(items, v, best.placed, 0.75)).toEqual([]);
-      expect(planQuality(best).volume).toBeGreaterThanOrEqual(planQuality(single).volume);
-      expect(best.variantsTried).toBe(portfolio().length);
+      expect(planQuality(best, v).volume).toBeGreaterThanOrEqual(planQuality(single, v).volume);
+      expect(best.variantsTried).toBeGreaterThanOrEqual(portfolio().length);
     }), { numRuns: 150 });
   }, 120_000);
 
@@ -348,6 +349,21 @@ describe('load stability', () => {
     const best = packCargoBest(items, v);
     expect(best.placed).toHaveLength(30);
     expect(Math.max(...best.placed.map(u => u.z + u.height))).toBeLessThanOrEqual(900);
-    expect(planQuality(best, v.height).comZ).toBeLessThan(0.25 * v.height);
+    expect(planQuality(best, v).comZ).toBeLessThan(0.25 * v.height);
   });
+
+  it('spreads a mixed load with delivery stops over the floor instead of piling it up at the cab', () => {
+    // the author's screenshot (2026-12-15): 79 boxes, 39 % of the volume, used to be stacked up to 1800 mm
+    const v = van({ length: 4325, width: 1762, height: 1900, maxWeight: 1100, rearDoor: { width: 1540, height: 1820 },
+      wheelArches: [{ heightFromFloor: 270, intrusionPerSide: 265, startX: 2600, endX: 4000 }] });
+    const items = Array.from({ length: 40 }, (_, i) => item({
+      id: `c${i}`, length: 400 + (i % 4) * 100, width: 300 + (i % 3) * 100, height: 300,
+      weight: 8 + i % 7, quantity: 1 + i % 3, stackable: i % 6 !== 0, stop: 1 + i % 3,
+    }));
+    const best = packCargoBest(items, v);
+    expect(best.unplaced).toEqual([]);
+    expect(verifyPacking(items, v, best.placed, 0.75)).toEqual([]);
+    expect(Math.max(...best.placed.map(u => u.z + u.height))).toBeLessThanOrEqual(1200);
+    expect(looseUnits(best.placed, v).length).toBeLessThanOrEqual(12);
+  }, 30_000);
 });

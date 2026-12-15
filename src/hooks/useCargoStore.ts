@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { vehicleService } from '../services/vehicleService';
 import { DEFAULT_SUPPORT_RATIO } from '../algorithm/packCargo';
 import { verifyPacking } from '../algorithm/verifyPacking';
+import { looseUnits } from '../algorithm/transitStability';
 import { computePlan, type PlanResult } from '../algorithm/computePlan';
 import type { CargoItem, CargoKind, RotationRule, VehicleId } from '../types';
 import type { SavedProject } from '../services/projectService';
@@ -52,12 +53,14 @@ export function useCargoStore(initialCargo: CargoItem[] = []) {
   const [optimizing, setOptimizing] = useState(false);
   const [unplacedOpen, setUnplacedOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showLoose, setShowLoose] = useState(false);
   // grows with every change of the input, so a plan computed for an older list is ignored
   const revision = useRef(0);
 
   // a new plan is shown complete; no plan → step 0
   function setPlan(p: PlanResult | null) {
     setPlanRaw(p);
+    setShowLoose(false);
     setStepRaw(p?.placed.length ?? 0);
   }
 
@@ -107,7 +110,15 @@ export function useCargoStore(initialCargo: CargoItem[] = []) {
 
   /** Highlights one cargo item in the views; the same id again clears the highlight. */
   function toggleSelected(id: string) {
+    setShowLoose(false);
     setSelectedId(s => (s === id ? null : id));
+  }
+
+  /** Highlights the units that need straps (instead of one cargo item) in the finished load. */
+  function toggleLoose() {
+    setSelectedId(null);
+    setStepRaw(plan?.placed.length ?? 0);
+    setShowLoose(on => !on);
   }
 
   function clearAll(newVehicleId?: VehicleId) {
@@ -152,6 +163,9 @@ export function useCargoStore(initialCargo: CargoItem[] = []) {
     }
   }
 
+  // units that could fall while driving, by loading step
+  const loose = useMemo(() => new Set(plan ? looseUnits(plan.placed, vehicle).map(l => l.step) : []), [plan, vehicle]);
+
   const placed   = plan?.placed ?? [];
   const unplaced = plan?.unplaced ?? [];
 
@@ -170,7 +184,7 @@ export function useCargoStore(initialCargo: CargoItem[] = []) {
   return {
     vehicleId, setVehicleId,
     cargoItems, addCargo, updateCargo, removeCargo, clearAll, clearPlan,
-    optimizing, unplacedOpen, setUnplacedOpen, selectedId, toggleSelected,
+    optimizing, unplacedOpen, setUnplacedOpen, selectedId, toggleSelected, loose, showLoose, toggleLoose,
     vehicle, plan, placed, unplaced, optimize, step, setStep, loadProject,
     totalWeight, totalItems, placedWeight,
     usedVolume, cargoVolume, maxVolume, freeVolume, occupancy,

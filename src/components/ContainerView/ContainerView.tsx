@@ -642,7 +642,7 @@ type Tab2D = 'top' | 'side' | 'rear';
 type MainView = ViewName | 'photo';
 
 export function ContainerView({ store }: { store: CargoStore }) {
-  const { vehicle, cargoItems, step, selectedId } = store;
+  const { vehicle, cargoItems, step, selectedId, loose, showLoose } = store;
   const allPlaced = store.plan?.placed;
   const { t } = useSettings();
   const [tab2d, setTab2d] = useState<Tab2D>('top');
@@ -654,9 +654,10 @@ export function ContainerView({ store }: { store: CargoStore }) {
   const frame = useRef<HTMLDivElement>(null);
 
   // Step-by-step preview: units loaded so far; the current one is highlighted.
-  // A cargo item picked on the list keeps its colour, the rest is greyed out.
+  // A cargo item picked on the list (or the units to strap) keeps its colour, the rest is greyed out.
   const loaded = useMemo(() => (allPlaced ?? []).slice(0, step)
-    .map(u => (selectedId && u.cargoId !== selectedId ? { ...u, color: DIMMED } : u)), [allPlaced, step, selectedId]);
+    .map(u => ((showLoose ? !loose.has(u.step) : selectedId && u.cargoId !== selectedId) ? { ...u, color: DIMMED } : u)),
+  [allPlaced, step, selectedId, loose, showLoose]);
   const highlightIndex = step > 0 && step < store.placed.length ? step - 1 : null;
   const placed = loaded.map((u, i) => (i === highlightIndex ? { ...u, color: HIGHLIGHT } : u));
 

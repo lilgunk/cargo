@@ -81,7 +81,7 @@ export function RightPanel({ store, projectName }: { store: CargoStore; projectN
           </div>
         )}
 
-        {plan && <WeightBalance placed={placed} vehicle={vehicle} />}
+        {plan && <WeightBalance store={store} />}
       </div>
 
       {/* Actions on the finished plan */}
